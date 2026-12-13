@@ -1,6 +1,6 @@
 # DSH Settings Hub 架构说明
 
-> 固定名（已定稿）：发布包 `@wormacc/dsh-settings-hub`，DSH bundle 登记名 `dsh-settings-hub`；设置分区 id `third-party-settings`；对外服务名 `settingsHub`；子槽 id `third-party-settings.item`。
+> 固定名（已定稿）：发布包 `@weerkuon/dsh-settings-hub`，DSH bundle 登记名 `dsh-settings-hub`；设置分区 id `third-party-settings`；对外服务名 `settingsHub`；子槽 id `third-party-settings.item`。
 
 ## 1. 分层
 

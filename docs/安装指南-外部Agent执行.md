@@ -6,7 +6,7 @@
 
 如果你的 DSH 版本支持从 npm 安装插件：
 
-- 包名：`@wormacc/dsh-settings-hub`
+- 包名：`@weerkuon/dsh-settings-hub`
 - 版本：`0.1.0-beta.0`
 
 在插件管理界面搜索包名并安装；或使用对应命令行工具安装。安装后在插件列表确认条目出现，刷新设置页面即可看到入口。

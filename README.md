@@ -3,7 +3,7 @@
 一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 基础插件：在设置侧栏提供统一的「第三方插件设置」入口，让各个插件的配置集中在一处管理，并提供一套注册 API 供第三方插件挂载自己的设置面板。
 
 - 当前版本：`0.1.0-beta.0`（首个公开测试版）
-- 发布包：`@wormacc/dsh-settings-hub`（npm）／ [GitHub 源码](https://github.com/WormaCC/dsh-settings-hub)
+- 发布包：`@weerkuon/dsh-settings-hub`（npm）／ [GitHub 源码](https://github.com/WormaCC/dsh-settings-hub)
 - 许可证：[MIT](LICENSE)
 - 适用 DSH 版本：`>=0.1.7-rc.1 <1.0.0-0`（覆盖 0.x；1.x 未声明支持）
 
@@ -21,14 +21,14 @@
 
 ## 安装
 
-在 DSH 的插件管理中安装本包（npm 包名 `@wormacc/dsh-settings-hub`），或将源码目录作为本地 bundle 安装。安装后在「设置 → 第三方插件设置」即可看到入口。
+在 DSH 的插件管理中安装本包（npm 包名 `@weerkuon/dsh-settings-hub`），或将源码目录作为本地 bundle 安装。安装后在「设置 → 第三方插件设置」即可看到入口。
 
 ## 接入自己的插件
 
 - 人工开发者：见 [人工开发者指南](docs/人工开发者指南.md)
 - AI Agent：见 [AI Agent 接入指南](docs/AI-Agent接入指南.md)
 - 其他模式：见 [其他模式接入指南](docs/其他模式接入指南.md)
-- 类型契约：`@wormacc/dsh-settings-hub/contract` 的 `SettingsHubEntry`
+- 类型契约：`@weerkuon/dsh-settings-hub/contract` 的 `SettingsHubEntry`
 
 接入要点：插件导出 `Config` 即可自动发现；需要自定义面板时用 `ctx.get('settingsHub').register({ ... })`（可选依赖，取不到时降级即可，不要硬依赖）。内部服务名 `settingsHub`、分区 `third-party-settings` 保持稳定。
 

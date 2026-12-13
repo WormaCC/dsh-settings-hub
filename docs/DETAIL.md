@@ -1,4 +1,4 @@
-# 第三方插件设置（@wormacc/dsh-settings-hub）
+# 第三方插件设置（@weerkuon/dsh-settings-hub）
 
 ## 它做什么
 

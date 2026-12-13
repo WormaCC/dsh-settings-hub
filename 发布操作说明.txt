@@ -1,0 +1,44 @@
+DSH Settings Hub — 发布操作说明（Beta 0.1.0）
+================================================
+
+状态：本地仓库已就绪，云端仓库已建好，只差推送 + 建 Release + npm 发布。
+凭据全程由你输入，不会出现在对话或任何文档中。
+
+【一、推送源码到 GitHub】
+方式：双击工作区里的「推送到GitHub.bat」。
+  1. 运行后按提示，Git 会弹出凭据框：
+       Username: WormaCC
+       Password: <你的 GitHub Personal Access Token>
+  2. Token 需要 repo 权限（勾选 repo 下的全部，或至少 public_repo + workflow）。
+  3. 推送成功后，脚本会提示 Release 页面地址。
+
+也可以自己在终端执行（效果相同）：
+  cd "D:\Users\user_dGqE7Im19\Documents\AI\插件开发\DSH设置界面扩展"
+  git push -u origin main
+
+【二、创建 GitHub Release】
+推送成功后打开：
+  https://github.com/WormaCC/dsh-settings-hub/releases/new
+  - Tag: v0.1.0-beta.0
+  - Title: Beta 0.1.0 — 首个公开测试版
+  - 描述：首个公开测试版；此前 0.1.0–0.21.0 为 Alpha 内测系列
+  - 勾选“Set as a pre-release”
+  - 可附工作区里的 dsh-settings-hub-beta-0.1.0-source.zip 作为源码附件
+
+【三、发布到 npm】
+前置：Node.js 22 + npm 10 已装到 C:\Program Files\nodejs（重开终端后 npm 进 PATH）。
+  1. 注册 npm 账号（若还没有）：https://www.npmjs.com/signup
+     注意：包名是 @weerkuon/dsh-settings-hub，scope 要求 npm 用户名为 wormacc。
+     如果你的 npm 用户名不是 wormacc，需要改 package.json 的 name 为 @<你的用户名>/dsh-settings-hub。
+  2. 新开一个终端，登录（会弹浏览器或要求输入，凭据由你掌控）：
+       "C:\Program Files\nodejs\npm.cmd" login --registry=https://registry.npmjs.org/
+  3. 发布（scope 包默认私有，必须显式 --access public）：
+       cd "D:\Users\user_dGqE7Im19\Documents\AI\插件开发\DSH设置界面扩展"
+       "C:\Program Files\nodejs\npm.cmd" publish --access public
+  4. 验证：https://www.npmjs.com/package/@weerkuon/dsh-settings-hub
+
+【注意事项】
+- 不要把 token 粘贴到任何聊天、脚本或文件里。
+- npm login / publish 在你自己的终端执行，Agent 不参与凭据输入。
+- 若 push 或 publish 报错，把报错原文（不含 token）发回来分析。
+- 本地工作区已转为 git 仓库并有一次提交；.gitignore 已排除备份/临时文件/开发流水账。

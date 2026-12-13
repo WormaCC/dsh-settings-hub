@@ -19,9 +19,10 @@
 
 本版本是首个面向公众发布的测试版（Beta）。在此之前的所有版本（`0.1.0` ~ `0.21.0`）均为 **Alpha 内测系列**，仅在开发者的本地环境中使用，未对外发布。本次公开测试版对发布渠道做了如下调整：
 
-- **发布名**：采用 npm scope 包 `@wormacc/dsh-settings-hub`。非 scope 名 `dsh-settings-hub` 已被社区其他项目占用，scope 包名可避免冲突。
+- **发布名**：采用 npm scope 包 `@weerkuon/dsh-settings-hub`。非 scope 名 `dsh-settings-hub` 已被社区其他项目占用，scope 包名可避免冲突。
 - **内部契约保持不变**：客户端服务 `settingsHub`、设置分区 / 子槽 `third-party-settings`、偏好命名空间 `settings-hub`、client 模块 id 均沿用，无需接入方做任何改动。
 - **源码开源**：采用 MIT 许可证公开源码，发布渠道为 GitHub 仓库与 npm 包。
+- **接入文档补充 `inject` 红线**：明确禁止把 `dsh-settings-hub` / `settingsHub` 这类跨插件服务写进插件 client 的 `inject` 依赖——硬依赖会让 fiber 停在 `waiting for activation`（页面报"本页插件未能完成同步"）；接入只能靠可选 `ctx.get('settingsHub')`，拿不到就跳过或轮询。同步到人工/AI/其他模式三份指南、client 内嵌文档与工具指南。
 
 下文 `[0.1.0]` ~ `[0.21.0]` 的条目记录了 Alpha 内测期间的功能演进，保留供参考。
 
@@ -48,7 +49,7 @@
 
 ### 变更（发布名，Alpha 阶段记录）
 
-- Alpha 阶段曾短时将发布名改为 `dsh-settings-center`：非 scope 名 `dsh-settings-hub` 已被社区其他项目占用（Amengclass 的 npm 包与 MrXiongBear 的 GitHub 仓库）。该发布名在 Beta 公测版最终调整为 scope 包 `@wormacc/dsh-settings-hub`，详见 Beta 0.1.0 说明。
+- Alpha 阶段曾短时将发布名改为 `dsh-settings-center`：非 scope 名 `dsh-settings-hub` 已被社区其他项目占用（Amengclass 的 npm 包与 MrXiongBear 的 GitHub 仓库）。该发布名在 Beta 公测版最终调整为 scope 包 `@weerkuon/dsh-settings-hub`，详见 Beta 0.1.0 说明。
 - **内部契约始终未变**：客户端服务 `settingsHub`、设置分区 / 子槽 `third-party-settings`、偏好命名空间 `settings-hub`、client 模块 id 全部保留，已接入的第三方插件无需改动。
 
 ## [0.20.0] - 2026-12-13
