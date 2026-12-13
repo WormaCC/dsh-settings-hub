@@ -1,0 +1,5 @@
+_tmp_m3kit/
+backup-*/
+*.zip
+_asar_grep_*.txt
+Logs/AI-Log-001.txt
