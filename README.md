@@ -2,12 +2,12 @@
 
 一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 基础插件：在设置侧栏提供统一的「第三方插件设置」入口，让各个插件的配置集中在一处管理，并提供一套注册 API 供第三方插件挂载自己的设置面板。
 
-- 当前版本：`0.1.0-beta.0`（首个公开测试版）
+- 当前版本：`0.1.0-beta.2`（公开测试版；修复了侧栏入口消失与双入口失效问题）
 - 发布包：`@weerkuon/dsh-settings-hub`（npm）／ [GitHub 源码](https://github.com/WormaCC/dsh-settings-hub)
 - 许可证：[MIT](LICENSE)
 - 适用 DSH 版本：`>=0.1.7-rc.1 <1.0.0-0`（覆盖 0.x；1.x 未声明支持）
 
-> 版本说明：`0.1.0-beta.0` 是首个面向公众的测试版。此前的 `0.1.0`–`0.21.0` 为 Alpha 内测系列，仅在开发环境中使用，未对外发布。版本演进记录见 [CHANGELOG.md](CHANGELOG.md)。
+> 版本说明：`0.1.0-beta.0` 是首个面向公众的测试版，但存在"侧栏入口消失 / 点标题进不去"的严重缺陷，已从发布渠道撤下。`0.1.0-beta.2` 为全链路修复版（beta.1 的 Release 一并撤下，未正式对外）。此前的 `0.1.0`–`0.21.0` 为 Alpha 内测系列，仅在开发环境中使用，未对外发布。版本演进记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 功能
 
@@ -37,6 +37,10 @@
 - 架构说明：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 功能与限制：[docs/DETAIL.md](docs/DETAIL.md)
 - 版本记录：[CHANGELOG.md](CHANGELOG.md)
+
+## 开发方式
+
+本项目**全部由 AI 开发**：源代码、文档（含本文与 `docs/` 下的指南）、版本记录均由 AI 编写，代码提交与 GitHub 仓库维护也由 AI 完成。开发所使用的工具是 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 本身——即"用 DSH 开发 DSH 插件"。人工维护者**仅负责下达命令**，例如登录 npm、发布包、启动或重启 DeepSeek Harness 等依赖本机环境或凭据的步骤，不直接编写代码或文档。
 
 ## 许可证
 
