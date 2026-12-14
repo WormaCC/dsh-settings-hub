@@ -15,9 +15,13 @@
 - `0.x.y`：`x` 增量为新功能/结构性变化，`y` 增量为问题修复与小改动。
 - `1.0.0` 之后：主版本号用于破坏性变更，次版本号加功能，修订号修问题。
 
-## [0.1.0-beta.1] - 2026-12-14 — 修复双入口失效与侧栏入口消失
+## [0.1.0-beta.2] - 2026-12-14 — 正式修复版（当前发布版本）
 
-本版本替换 beta.0：beta.0 存在"组件显示但点不进去、侧栏入口消失"的严重缺陷，已从发布渠道撤下。
+本版本替换 beta.0 与 beta.1：beta.0 存在"组件显示但点不进去、侧栏入口消失"的严重缺陷；beta.1 的修复不完整（仅对齐 client id，未同步本地 link 安装目录与 profile 条目），两者均已从 GitHub Release 撤下。beta.2 在 beta.1 基础上完成全链路 scope 对齐（client id、安装目录、profile 依赖键与 bundles、pnpm-lock、cordis.patch.yml name 统一为 `@weerkuon/dsh-settings-hub`），并实测确认侧栏入口、点标题进配置页、重置排序按钮三项功能全部正常。由于 GitHub tag 无法删除，beta.1 的旧 tag 可能仍存在于仓库，但其 Release 已撤下，请勿使用。
+
+## [0.1.0-beta.1] - 2026-12-14 — 修复尝试（Release 已撤下）
+
+本版本曾尝试替换 beta.0，但修复不完整（只改了 client id，未同步本地 link 安装目录与 profile 条目），client half 仍不加载，入口依旧消失。其 Release 已撤下，保留条目仅供版本演进参考。
 
 ### 修复
 
