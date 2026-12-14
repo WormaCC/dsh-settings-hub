@@ -1,7 +1,7 @@
 {
   "name": "@weerkuon/dsh-settings-hub",
   "displayName": "DSH Settings Hub",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "DeepSeek Harness 第三方插件设置统一入口：自动发现插件配置并生成通用表单，支持自定义面板注册、卡片分组与排序、列/行布局调整，以及按名称/ID/描述搜索。兼容 Config 自动发现与 settingsHub 客户端注册两种方式，提供第三方插件双入口兜底模板。附带面向人工开发者与 AI Agent 的接入指南。",
   "type": "module",
   "main": "index.js",

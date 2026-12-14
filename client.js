@@ -19,7 +19,10 @@
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-settings-hub',
+  // Must equal package.json "name": DSH's client module loader keys modules by
+  // package name (see dsh-doc references/ui-plugin.md). A mismatch means this
+  // factory is never loaded, so no section/service is registered.
+  id: '@weerkuon/dsh-settings-hub',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -127,6 +130,8 @@ const BUNDLED_DOCS = { human: "# 人工开发者指南 — 把插件设置接入
       dragHint: '自定义顺序时，点「进入排序模式」后可用按钮或拖动调整顺序。',
       enterSorting: '进入排序模式',
       exitSorting: '退出排序模式',
+      resetSorting: '重置排序',
+      resetSortingHint: '清除自定义顺序、置顶、隐藏和分组，恢复默认排序。',
       sortingHint: '按住卡片左侧手柄上下拖动调整顺序；只能在同一分组内排序。',
       sortStrategy: '排序模式交互方式',
       sortStrategyHint: '按钮：用每张卡的「上移/下移」调整顺序（稳妥，默认）。拖动：手柄拖动，实验性。仅进入排序模式后生效。',
@@ -298,6 +303,8 @@ const BUNDLED_DOCS = { human: "# 人工开发者指南 — 把插件设置接入
       dragHint: 'In custom order, click “Enter sorting mode” to reorder cards with buttons or dragging.',
       enterSorting: 'Enter sorting mode',
       exitSorting: 'Exit sorting mode',
+      resetSorting: 'Reset ordering',
+      resetSortingHint: 'Clear custom order, pins, hidden entries and groups; restore the default ordering.',
       sortingHint: 'Drag the handle on the left of a card to reorder within its group.',
       sortStrategy: 'Sorting-mode interaction',
       sortStrategyHint: 'Buttons: use each card’s “Up/Down” to reorder (safe, default). Drag: handle dragging, experimental. Applies only in sorting mode.',
@@ -2165,6 +2172,26 @@ const BUNDLED_DOCS = { human: "# 人工开发者指南 — 把插件设置接入
         }
         const exitSorting = () => { setSorting(false); endDrag() }
 
+        // Restore the default ordering in one shot. Each field is an independent
+        // optimistic write so the UI updates immediately and failures roll back
+        // per field. Everything that can alter card order/placement is cleared.
+        const resetSorting = () => {
+          if (!writable) return
+          const defaults = {
+            customOrder: [],
+            sortMode: 'custom',
+            pinned: [],
+            hidden: [],
+            archived: [],
+            groupAssign: {},
+            groupOrder: [],
+          }
+          for (const [field, value] of Object.entries(defaults)) writePref(field, value)
+          setSorting(false)
+          endDrag()
+          setPage(1)
+        }
+
         const dragStart = (key) => (event) => {
           setDragKey(key)
           if (typeof document !== 'undefined') document.body.classList.add('dsh-hub-dragging')
@@ -2492,6 +2519,13 @@ const BUNDLED_DOCS = { human: "# 人工开发者指南 — 把插件设置接入
                 : writable
                   ? h('button', { className: 'dsh-hub-btn', type: 'button', onClick: enterSorting }, t('enterSorting'))
                   : null,
+              writable
+                ? h('button', {
+                    className: 'dsh-hub-btn', type: 'button',
+                    title: t('resetSortingHint'), 'aria-label': t('resetSorting'),
+                    onClick: resetSorting,
+                  }, t('resetSorting'))
+                : null,
               sortStrategy === 'drag' ? h('span', { className: 'dsh-hub-badge', 'data-experimental': 'true' }, t('experimental')) : null,
             ),
             h('p', { className: 'dsh-hub-hint' }, sorting

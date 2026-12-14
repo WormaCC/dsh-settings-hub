@@ -2,7 +2,7 @@
 
 一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 基础插件：在设置侧栏提供统一的「第三方插件设置」入口，让各个插件的配置集中在一处管理，并提供一套注册 API 供第三方插件挂载自己的设置面板。
 
-- 当前版本：`0.1.0-beta.0`（首个公开测试版）
+- 当前版本：`0.1.0-beta.1`（公开测试版；beta.0 修复了双入口失效问题）
 - 发布包：`@weerkuon/dsh-settings-hub`（npm）／ [GitHub 源码](https://github.com/WormaCC/dsh-settings-hub)
 - 许可证：[MIT](LICENSE)
 - 适用 DSH 版本：`>=0.1.7-rc.1 <1.0.0-0`（覆盖 0.x；1.x 未声明支持）

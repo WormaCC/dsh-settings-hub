@@ -15,6 +15,20 @@
 - `0.x.y`：`x` 增量为新功能/结构性变化，`y` 增量为问题修复与小改动。
 - `1.0.0` 之后：主版本号用于破坏性变更，次版本号加功能，修订号修问题。
 
+## [0.1.0-beta.1] - 2026-12-14 — 修复双入口失效
+
+### 修复
+
+- **点标题进不去「第三方插件设置」/ 双入口失效**：`0.1.0-beta.0` 发布时只把 `package.json` 的 `name` 改为 `@weerkuon/dsh-settings-hub`，却漏改 `client.js` 里 `window.__ModuleLoader__.load({ id })` 的值（仍是旧名 `dsh-settings-hub`）。DSH 的客户端模块加载器以**包名**为模块 id（见 `dsh-doc` 的 `references/ui-plugin.md`），id 不匹配导致整个 client half 不被加载——`settingsHub` 服务与 `settings.section` 的 `third-party-settings` 条目都没有注册。插件详情页仍显示"包含的组件"，那是静态扫描 manifest 的结果，不代表运行时加载成功，于是出现"组件在、点了进不去"。本版本将 client 模块 id 改为 `@weerkuon/dsh-settings-hub`，与包名对齐。内部契约（服务 `settingsHub`、分区 `third-party-settings`、偏好命名空间 `settings-hub`）不变，接入方无需改动。
+
+  定位依据（只读验证）：客户端服务目录无 `settingsHub`；`settings.section` 的 occupants 中有 account/general/models、dsh-market、dsh-visualize、better-sidebar 等，唯独没有 `third-party-settings`。
+
+- **上一条 beta.0 记录中"client 模块 id 沿用"的说法有误**：模块 id 必须随包名一起改，否则 client half 不加载。此处更正。
+
+### 新增
+
+- **「重置排序」按钮**：位于卡片区上方的排序栏，点击后一次性清除自定义顺序、置顶、隐藏、归档与分组偏好，恢复默认排序并回到第一页。仅在偏好可写时显示；带确认性提示文案（`title`）。
+
 ## [0.1.0-beta.0] - 2026-12-13 — 首个公开测试版
 
 本版本是首个面向公众发布的测试版（Beta）。在此之前的所有版本（`0.1.0` ~ `0.21.0`）均为 **Alpha 内测系列**，仅在开发者的本地环境中使用，未对外发布。本次公开测试版对发布渠道做了如下调整：
