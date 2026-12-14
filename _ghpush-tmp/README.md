@@ -38,6 +38,10 @@
 - 功能与限制：[docs/DETAIL.md](docs/DETAIL.md)
 - 版本记录：[CHANGELOG.md](CHANGELOG.md)
 
+## 开发方式
+
+本项目的源代码、文档（含本文与 `docs/` 下的指南）以及版本记录均由 AI 编写；代码提交与 GitHub 仓库维护同样由 AI 完成。人工维护者仅负责在本地执行必要的命令，例如登录 npm、发布包、启动或重启 DeepSeek Harness 等依赖本机环境或凭据的步骤，不直接编写代码或文档。
+
 ## 许可证
 
 [MIT](LICENSE)

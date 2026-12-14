@@ -1865,10 +1865,10 @@ const BUNDLED_DOCS = { human: "# 人工开发者指南 — 把插件设置接入
 
         // Read the Host plugin inventory / bundle versions for display metadata.
         // Best-effort enrichment: any lasting failure leaves the technical-id
-        // fallback. `ctx.remote` is a proxy that can THROW on access to a
-        // namespace that is not mounted yet, and remote services may still be
-        // resolving even though `inject` declared them, so access is wrapped and
-        // retried a few times before giving up (empty Map).
+        // fallback. `ctx.remote` is a lazily mounted proxy that can THROW on
+        // access to a namespace that is not ready yet, so every access is wrapped
+        // and retried a few times before giving up (empty Map). It is intentionally
+        // NOT an inject dependency (see the module's inject note above).
         React.useEffect(() => {
           let active = true
           const timers = new Set()
@@ -2573,13 +2573,15 @@ const BUNDLED_DOCS = { human: "# 人工开发者指南 — 把插件设置接入
     }
 
     return {
-      // Only declare services that exist across all supported DSH versions as
-      // hard dependencies. `remote.pluginInventory` / `remote.pluginManager` are
-      // mounted asynchronously by dsh-api-remotes and are NOT present on older
-      // versions; declaring them here would block apply() forever there. The
-      // metadata lookups below already probe `ctx.remote` at runtime with
-      // retries, so they cope with late or missing namespaces on their own.
-      inject: ['slots', 'locale', 'remote'],
+      // Only declare services that exist in EVERY supported DSH version as hard
+      // dependencies. `remote` is NOT a standalone client service in 0.3.0
+      // (the client service catalog has no `remote` key) — declaring it here
+      // leaves this fiber permanently "waiting for activation", so apply() never
+      // runs and the settings section is never registered (the Plugins page still
+      // shows the component from the static manifest, but clicking it does nothing).
+      // `ctx.remote` is a lazily mounted proxy and every access below is already
+      // probed at runtime with retries / try-catch, so it needs no inject entry.
+      inject: ['slots', 'locale'],
       apply(ctx) {
         if (ctx.locale && typeof ctx.locale.register === 'function') {
           ctx.effect(() => {
