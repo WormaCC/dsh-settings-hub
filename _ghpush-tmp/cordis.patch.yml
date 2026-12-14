@@ -1,0 +1,7 @@
+# Registers the settings-hub Host row. The row id doubles as this plugin's
+# settings namespace key ("settings-hub"), which the browser half reads and
+# writes through ctx.configForms for its layout preferences.
+- insert:
+    - id: settings-hub
+      name: dsh-settings-hub
+      config: {}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Third-party plugin settings",
+    "description": "A unified settings hub for DSH plugins: a sortable, groupable list with adjustable ordering, columns, and row density; custom drag ordering, grouping, optional inclusion of built-in plugins, a Markdown rendering toggle for the developer guide; per-card settings (pin to top / archive / group), an automatic group for plugins not integrated with this page, cards that reuse each plugin's DSH plugin-page name/description/icon (or opt into hub-API metadata), auto-collapse for the built-in namespace list, cards that show description and version (global defaults with per-card overrides/manual values), a settings_hub_guide tool scoped by an agent-preset allowlist (Creator mode by default), and SVG icons throughout.",
+    "detail": "docs/DETAIL.md"
+  }
+}
