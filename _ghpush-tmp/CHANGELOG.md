@@ -15,19 +15,19 @@
 - `0.x.y`：`x` 增量为新功能/结构性变化，`y` 增量为问题修复与小改动。
 - `1.0.0` 之后：主版本号用于破坏性变更，次版本号加功能，修订号修问题。
 
-## [0.1.0-beta.1] - 2026-12-14 — 修复双入口失效（未发布，攒批后再发）
+## [0.1.0-beta.1] - 2026-12-14 — 修复双入口失效与侧栏入口消失
 
-> 本版本代码已就绪但**暂不发布**：按维护策略积累多个修复后一次性发布，避免流水线式更新。
+本版本替换 beta.0：beta.0 存在"组件显示但点不进去、侧栏入口消失"的严重缺陷，已从发布渠道撤下。
 
 ### 修复
 
-- **点标题进不去「第三方插件设置」/ 双入口失效（真正根因）**：client half 返回对象的 `inject` 里声明了 `remote`，但 `remote` 并不是一个独立的客户端服务——实测 DSH 0.3.0 的 client 服务目录只有 layout/locale/sessions/slots/theme/timer/uiWorkspace/workspaces，没有 `remote`。DSH 的 client 加载器会把 `inject` 中运行时不存在的服务记为 `waitingFor`，让 fiber 永久停在 `waiting for activation`，`apply()` 永不执行——于是 `settingsHub` 服务与 `settings.section` 的 `third-party-settings` 条目都没有注册。插件详情页仍显示"包含的组件"，那是静态扫描 manifest 的结果，不代表运行时加载成功，于是出现"组件在、点了进不去"。`ctx.remote` 其实是懒加载代理，代码里所有访问本就有 try/catch + 重试保护，根本不需要声明进 `inject`。本版本把 `inject` 收敛为 `['slots', 'locale']`。
+- **侧栏「第三方插件设置」入口消失 / 点标题进不去 / 双入口失效（根因）**：beta.0 只把 `package.json` 的发布名改成了 scope 名 `@weerkuon/dsh-settings-hub`，但本地 link 安装的目录名、profile 依赖键与 bundle 条目、`cordis.patch.yml` 的 name 仍是旧的无 scope 名 `dsh-settings-hub`。DSH 的 client-modules 以**包名**为键识别 factory（社区文档一致确认：`window.__ModuleLoader__.load({ id })` 的 id 必须逐字等于 `package.json` 的 `name`），名字不一致导致 client half 完全不激活——`settingsHub` 服务与 `settings.section` 的 `third-party-settings` 条目都没有注册。插件详情页的"包含的组件"只是静态扫描 manifest，不代表运行时加载成功，于是出现"组件在、点了进不去"乃至入口整体消失。本版本将全链路统一为 scope 名：client id、安装目录（`node_modules/@weerkuon/dsh-settings-hub/`）、profile 依赖键与 bundles、pnpm-lock、cordis.patch.yml name 全部对齐，与正常工作的 scope 插件（如 `@nagi-ovo/dsh-visualize`）一致。内部契约（服务 `settingsHub`、分区 `third-party-settings`、偏好命名空间 `settings-hub`）不变，接入方无需改动。
 
-  定位依据（只读验证）：客户端服务目录无 `settingsHub`；`settings.section` 的 occupants 中有 account/general/models、dsh-connect-workbuddy、dsh-visualize、better-sidebar 等，唯独没有 `third-party-settings`；DSH client-runner 源码 `waitingFor: Object.keys(fiber.inject).filter(name => ctx.get(name) === void 0)` 直接证实了卡死机制。
+- **`inject` 声明了不存在的服务导致 fiber 卡在 waiting**：client half 的 `inject` 曾声明 `remote`，但 `remote` 不是独立的 client 服务——DSH 0.3.0 的 client 服务目录只有 layout/locale/sessions/slots/theme/timer/uiWorkspace/workspaces。加载器把 `inject` 中运行时不存在的服务记为 `waitingFor`，使 fiber 永久停在 `waiting for activation`，`apply()` 永不执行。`ctx.remote` 是懒加载代理，代码里所有访问本就有 try/catch + 重试保护，无需声明进 `inject`。本版本把 `inject` 收敛为 `['slots', 'locale']`。
 
-- **client 模块 id 与包名对齐**：`0.1.0-beta.0` 发布时只把 `package.json` 的 `name` 改为 `@weerkuon/dsh-settings-hub`，却漏改 `client.js` 里 `window.__ModuleLoader__.load({ id })` 的值（仍是旧名 `dsh-settings-hub`）。DSH 的客户端模块加载器以**包名**为模块 id（见 `dsh-doc` 的 `references/ui-plugin.md`："id equals the package name"），id 不匹配同样会导致 client half 不被加载。本版本已将 id 改为 `@weerkuon/dsh-settings-hub`。内部契约（服务 `settingsHub`、分区 `third-party-settings`、偏好命名空间 `settings-hub`）不变，接入方无需改动。
+  定位依据：`settings.section` 的 occupants 中有 account/general/models、dsh-connect-workbuddy、dsh-visualize、better-sidebar 等，唯独没有 `third-party-settings`；client 服务目录无 `settingsHub`；DSH client-runner 源码 `waitingFor: Object.keys(fiber.inject).filter(name => ctx.get(name) === void 0)` 直接证实了卡死机制。对照正常工作的 scope 插件（`@nagi-ovo/dsh-visualize`：包名、安装目录、client id 三者一致）确认了全链路对齐的必要性。
 
-- **上一条 beta.0 记录中"client 模块 id 沿用"的说法有误**：模块 id 必须随包名一起改。此处更正。
+- **profile patch 重复条目**：`cordis.patch.yml` 中曾有历史遗留的第二条 `id: settings-hub`（指向早已不存在的 `dsh-settings-center`），造成 id 冲突，已删除。
 
 ### 新增
 

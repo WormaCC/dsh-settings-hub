@@ -19,9 +19,9 @@
  */
 
 window.__ModuleLoader__.load({
-  // Must equal package.json "name": DSH's client module loader keys modules by
-  // package name (see dsh-doc references/ui-plugin.md). A mismatch means this
-  // factory is never loaded, so no section/service is registered.
+  // The client module id MUST equal package.json "name" (DSH's client-modules
+  // keys factories by the package name / row specifier). A mismatch makes the
+  // client half never activate, so no settings section/service is registered.
   id: '@weerkuon/dsh-settings-hub',
   factory(require) {
     const React = require('react')
