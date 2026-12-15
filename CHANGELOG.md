@@ -17,7 +17,7 @@
 
 ## [0.1.0-beta.2] - 2026-12-14 — 正式修复版（当前发布版本）
 
-本版本修复 `0.1.0-beta.0` 中 **DSH 插件详情页入口失效**的问题（`0.1.0-beta.0` 的 DSH 设置侧边栏「第三方插件设置」主入口未受影响）。beta.1 的修复不完整（仅对齐 client id，未同步本地 link 安装目录与 profile 条目），两者均已从 GitHub Release 撤下。beta.2 在 beta.1 基础上完成全链路 scope 对齐（client id、安装目录、profile 依赖键与 bundles、pnpm-lock、cordis.patch.yml name 统一为 `@weerkuon/dsh-settings-hub`），并实测确认设置侧边栏入口、点标题进配置页、重置排序按钮三项功能全部正常。旧版 tag（`v0.1.0-beta.0`、`v0.1.0-beta.1`）已从仓库删除，请使用 `v0.1.0-beta.2`。
+本版本修复 `0.1.0-beta.0` 中 **DSH 插件详情页入口失效**的问题（`0.1.0-beta.0` 的 DSH 设置侧边栏「第三方插件设置」主入口未受影响）。beta.1 的修复不完整（仅对齐 client id，未同步本地 link 安装目录与 profile 条目），两者均已从 GitHub Release 撤下。beta.2 在 beta.1 基础上完成全链路 scope 对齐（client id、安装目录、profile 依赖键与 bundles、pnpm-lock、cordis.patch.yml name 统一为 `@weerkuon/dsh-settings-hub`），并实测确认设置侧边栏入口、点标题进配置页、重置排序按钮三项功能全部正常。旧版 `v0.1.0-beta.0`、`v0.1.0-beta.1` 的 Release 已撤下；对应的 Git tag 仍可用 `git push origin --delete <tag>` 或在 GitHub 仓库的 Tags 页面手动删除（tag 可以删除，并非只能保留），请使用 `v0.1.0-beta.2`。
 
 ## [0.1.0-beta.1] - 2026-12-14 — 修复尝试（Release 已撤下）
 
@@ -25,7 +25,7 @@
 
 ### 修复
 
-- **DSH 插件详情页入口失效（根因）**：beta.0 只把 `package.json` 的发布名改成了 scope 名 `@weerkuon/dsh-settings-hub`，但 `client.js` 中 `window.__ModuleLoader__.load({ id })` 的值、本地 link 安装的目录名、profile 依赖键与 bundle 条目、`cordis.patch.yml` 的 name 仍是旧的无 scope 名 `dsh-settings-hub`，彼此不一致。DSH 的 client-modules 以**包名**为键识别 factory（`window.__ModuleLoader__.load({ id })` 的 id 必须逐字等于 `package.json` 的 `name`），插件管理页也按注册模块所属的包名认领设置入口；名称不一致使 **DSH 插件详情页入口**无法正常工作，而设置侧栏的「第三方插件设置」主入口仍可用（beta.0 实测如此）。需注意：插件详情页的"包含的组件"只是静态扫描 manifest，不代表运行时入口可用。本版本将全链路统一为 scope 名：client id、安装目录（`node_modules/@weerkuon/dsh-settings-hub/`）、profile 依赖键与 bundles、pnpm-lock、cordis.patch.yml name 全部对齐，与正常工作的 scope 插件（如 `@nagi-ovo/dsh-visualize`）一致。内部契约（服务 `settingsHub`、分区 `third-party-settings`、偏好命名空间 `settings-hub`）不变，接入方无需改动。
+- **DSH 插件详情页入口失效（根因）**：beta.0 只把 `package.json` 的发布名改成了 scope 名 `@weerkuon/dsh-settings-hub`，但 `client.js` 中 `window.__ModuleLoader__.load({ id })` 的值、本地 link 安装的目录名、profile 依赖键与 bundle 条目、`cordis.patch.yml` 的 name 仍是旧的无 scope 名 `dsh-settings-hub`，彼此不一致。设置侧栏直接列出 `settings.section` 条目，所以「第三方插件设置」主入口在 beta.0 仍可用；而 DSH 插件管理页是按**包名**认领设置入口的（只有当注册 `settings.section` 的模块名等于该组合包/行的包名时，才会在插件详情页显示配置入口），名称不一致使 **DSH 插件详情页入口**无法正常工作。需注意：插件详情页的"包含的组件"只是静态扫描 manifest，不代表运行时入口可用。本版本将全链路统一为 scope 名：client id、安装目录（`node_modules/@weerkuon/dsh-settings-hub/`）、profile 依赖键与 bundles、pnpm-lock、cordis.patch.yml name 全部对齐，与正常工作的 scope 插件（如 `@nagi-ovo/dsh-visualize`）一致。内部契约（服务 `settingsHub`、分区 `third-party-settings`、偏好命名空间 `settings-hub`）不变，接入方无需改动。
 
 - **`inject` 声明了不存在的服务导致 fiber 卡在 waiting**：client half 的 `inject` 曾声明 `remote`，但 `remote` 不是独立的 client 服务——DSH 0.3.0 的 client 服务目录只有 layout/locale/sessions/slots/theme/timer/uiWorkspace/workspaces。加载器把 `inject` 中运行时不存在的服务记为 `waitingFor`，使 fiber 永久停在 `waiting for activation`，`apply()` 永不执行。`ctx.remote` 是懒加载代理，代码里所有访问本就有 try/catch + 重试保护，无需声明进 `inject`。本版本把 `inject` 收敛为 `['slots', 'locale']`。
 
