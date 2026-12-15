@@ -3,7 +3,7 @@
  *
  * These are type-only declarations for other plugins. Import them with:
  *
- *   import type {} from '@wormacc/dsh-settings-hub/contract'
+ *   import type {} from '@weerkuon/dsh-settings-hub/contract'
  *
  * At runtime the service is obtained with `ctx.get('settingsHub')` (optional)
  * and is available only while this bundle is enabled.

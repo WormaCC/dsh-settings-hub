@@ -3,3 +3,4 @@ backup-*/
 *.zip
 _asar_grep_*.txt
 Logs/AI-Log-001.txt
+_dsh-src-*/

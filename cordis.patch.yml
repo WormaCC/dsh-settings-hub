@@ -3,5 +3,5 @@
 # writes through ctx.configForms for its layout preferences.
 - insert:
     - id: settings-hub
-      name: dsh-settings-hub
+      name: '@weerkuon/dsh-settings-hub'
       config: {}

@@ -1,6 +1,6 @@
 # DSH Settings Hub 架构说明
 
-> 固定名（已定稿）：发布包 `@weerkuon/dsh-settings-hub`，DSH bundle 登记名 `dsh-settings-hub`；设置分区 id `third-party-settings`；对外服务名 `settingsHub`；子槽 id `third-party-settings.item`。
+> 固定名（已定稿）：发布包 / DSH bundle 名 `@weerkuon/dsh-settings-hub`；设置分区 id `third-party-settings`；对外服务名 `settingsHub`；子槽 id `third-party-settings.item`。
 
 ## 1. 分层
 
@@ -50,15 +50,19 @@
 | cardShowDescriptionOverride | Record<string,boolean> | {} | 按条目覆盖简介显示（缺省跟随全局） |
 | cardShowVersionOverride | Record<string,boolean> | {} | 按条目覆盖版本显示（缺省跟随全局） |
 | toolAllowedPresets | `standard|ptc|minimal|cordis`[] | `['cordis']` | `settings_hub_guide` 工具可见的 Agent 模式白名单（默认仅创造模式）；改动热生效、新建会话生效 |
+| autoPinIntegrated | boolean | true | 主动调用 `settingsHub.register` 接入本页的插件自动归入「已接入本插件（自动置顶）」分组 |
+| showValueSource | boolean | true | 被用户配置覆盖层改过的字段显示「用户覆盖」徽章 |
+| cardIdPolicy | `both|nameOnly|idOnly` | `both` | 卡片插件 ID 显示策略（全局）：名称 + ID / 只名称 / 只 ID |
+| sortStrategy | `buttons|drag` | `buttons` | 排序模式的交互方式：按钮（稳妥）或拖拽（实验性） |
 | includeNativePlugins | boolean | false | 是否把 DSH 内置插件命名空间纳入排序列表 |
 | nativeNamespaces | string[] | 内置名单 | 视为内置插件的命名空间（按已装插件反向推导，DSH 无来源标记，名单可编辑修正） |
 | navPosition | `default|top|bottom` | `default` | 本入口在侧栏的位置，映射 order = 30 / 1 / 9999 |
 
 所有字段标了 `volatile()`，设置改动热生效，不重启插件行。`navPosition` 变化时客户端重新注册 `settings.section`（仅在位置真正变化时才重挂，避免误卸载页面）。
 
-### Host 半职责（0.3.0 起）
+### Host 半职责（0.18.0 起）
 
-- `apply(ctx)` 经 `ctx.inject(['tools','agentPresets'])` 按 `exposeToolInCreativeMode`（总开关）注册/注销 `settings_hub_guide` 工具；注册时用 `{ when }` 激活条件按会话 preset 限制：`agentPresets.presetForSession(agent.session)` 命中 `toolAllowedPresets`（默认 `['cordis']`）才可见/可调用。工具注册到全局 `ctx.tools`，但范围由 when 收紧，普通模式不再看到。白名单改动热生效（when 实时读 volatile），新建会话生效。
+- `apply(ctx)` 经 `ctx.inject(['tools','agentPresets'])` 按 `exposeToolInCreativeMode`（总开关）注册/注销 `settings_hub_guide` 工具。工具以单参数 `tools.register(def)` 注册（0.3.0 起 `register` 不再接受第二参）；白名单在两层执行：`tools.guard`（服务提供时，同步按 `presetForSession` 拦截非白名单会话）与工具 `execute()` 内的最终判定（兼容 `presetForSession` / `remoteComposedPreset`）。命中 `toolAllowedPresets`（默认 `['cordis']`）才可用；preset 解析失败时 fail-open（放行，不让工具消失）。白名单改动热生效，新建会话生效。
 - 通过 `ctx.inject(['systemPrompt'], ...)` 按 `inspectCallHint`（默认关）注册/注销全局系统提示段，注入 `cordis_inspect_query` 调用约定，避免 Agent 重复传 `input` 报错浪费 Token。
 - 注册 `/api/settings-hub/doc` 路由，读取包内 `docs/人工开发者指南.md` 与 `docs/AI-Agent接入指南.md`，以 `{ docs: { human, agent } }` 返回给页面顶部「开发文档」按钮（作为客户端内嵌副本 `BUNDLED_DOCS` 的兜底刷新；DSH Web 下裸 fetch 会 401，故客户端恒以内嵌版为先）。文档 UI 为列表（两张卡）+ 详情。
 
@@ -79,12 +83,11 @@ const hub = ctx.get('settingsHub')
 if (hub) ctx.effect(() => hub.register({ id: 'my-panel', title: '我的设置', settingsNs: 'my-plugin' }))
 ```
 
-- M1 只实现注册表（内存）+ 订阅；条目渲染在 M4 落地。
 - 条目类型定义见 `contract.d.ts`。
 
 ## 4. 关键依赖与约束
 
-- 只需注入 `@deepseek-ai/dsh-client-ui-settings` / `dsh-client-ui-slots` / `dsh-client-locale`；不自带 React。
+- 客户端模块只声明 `inject: ['slots', 'locale']`（`remote` 不是独立 client 服务，写进 inject 会让 fiber 停在 waiting for activation；`ctx.remote` 是懒加载代理，运行时探测 + 重试）。`package.json` 的 `dsh.client.inject` 列出包级依赖：`@deepseek-ai/dsh-client-ui-settings` / `dsh-client-ui-slots` / `dsh-client-locale` / `@deepseek-ai/dsh-api-remotes`；不自带 React。
 - 只能用 `--dsw-alias-*` 主题 token；控件全部自绘，不 require 任何 DSH 私有 UI 包。
 - Markdown 渲染器为零依赖的自绘实现（见 client.js `renderMarkdown` / `mdInline`），不引第三方库。
 - 卡片图标为零依赖 16px SVG（见 client.js `Icon`），用 `--dsw-alias-*` token 着色；无 Emoji、无逐卡图片，减少性能开销。
@@ -101,6 +104,7 @@ if (hub) ctx.effect(() => hub.register({ id: 'my-panel', title: '我的设置', 
 - M3++++（0.7.0，已完成）：卡片显示名称/介绍/图标——全局 `showPluginMeta`（默认开，经 `dsh-api-remotes` 调 `ctx.remote.pluginInventory.list()` 读宿主 `meta`，按 ns/模块名规范化匹配，用 `ctx.locale.resolveText` 按当前语言取文本）；每张卡 `showHubMeta`（默认关，`settingsHub.register` 可写 `hubTitle`/`hubDescription`，两者都开时本插件接口优先）；图标为插件自带 base64 小图（仅命中时）或内置 SVG 占位，无 Emoji。
 - M3+++++（0.8.0，已完成）：内置命名空间名单自动折叠（半展开：初始 5 条、逐批展开 5 条、可收起），相关设置集中在全局设置页独立分组「命名空间列表折叠」（`nativeListCollapse` / `nativeListInitial` / `nativeListStep` / `nativeListExpandAll`）；折叠仅影响显示，不动名单数据。
 - M3++++++（0.9.0，已完成）：卡片显示简介与版本号——全局默认 `cardShowDescription`/`cardShowVersion`（均开），逐卡三态覆盖 `cardShowDescriptionOverride`/`cardShowVersionOverride` 与手填 `cardDescription`/`cardVersion`（手填优先）；版本号走 `ctx.remote.pluginManager.listBundles()` 的 bundle `version`，按 bundle 名/rows 匹配，DSH 只为 bundle 提供版本（非 bundle 需手填）；两处远程读取均防御式，失败静默回退。
+- M3++++++++（0.10.0–0.20.0，已完成）：工具白名单、语义化工具门控、卡片 ID 策略 `cardIdPolicy`、配置来源标记 `showValueSource`、只接受同组内排序的按钮/拖拽两种策略、搜索、自动置顶 `autoPinIntegrated`、乐观写入与重置排序按钮；开发文档同时覆盖人工与 AI 两份接入指南。
 - M3+++++++（0.10.0，已完成）：`settings_hub_guide` 工具按 Agent 模式白名单显示——修复此前注册到全局 `ctx.tools` 导致所有会话可见的问题；用 `tools.register(def,{when})` + `agentPresets.presetForSession(agent.session)` 判定，新增 `toolAllowedPresets`（默认 `['cordis']` 创造模式）与全局设置「工具可见模式」勾选；`exposeToolInCreativeMode` 保留为总开关。preset id：standard/ptc/minimal/cordis（已按安装源码修正，旧文档误写为 code）。
 - M4：搜索/过滤、`third-party-settings.item` 子槽内容实际渲染。（条目展示名/图标映射已在 0.7.0 通过 DSH 插件元数据实现。）
 - M5：验收、发布 1.0.0 评估。

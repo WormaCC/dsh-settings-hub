@@ -2,7 +2,7 @@
 
 面向 **AI Agent 开发者**：把下面对应的提示词发给 Agent，让它把插件设置页面规划到统一入口。人工开发者请改用《人工开发者指南》。
 
-统一入口信息：包名 `@weerkuon/dsh-settings-hub`（DSH bundle 登记名 `dsh-settings-hub`），服务 `settingsHub`，设置分区 `third-party-settings`。
+统一入口信息：包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，服务 `settingsHub`，设置分区 `third-party-settings`。
 
 ---
 
@@ -18,11 +18,11 @@
 
 ## 提示词一 — 全新开发（还没开始，作为开发要求之一）
 
-> 插件设置必须放进「第三方插件设置」这个**统一设置页安放地**（包名 `@weerkuon/dsh-settings-hub`（DSH bundle 登记名 `dsh-settings-hub`），客户端服务 `settingsHub`，设置分区 `third-party-settings`）——目的不是被展示成卡片，而是让你的设置 UI 在这里有落脚点，用户不用为你的插件另找设置入口。不要自建新的设置侧栏分区。从一开始就按此规划：Host 导出 Schemastery `Config` 即被自动发现成通用表单；需要自定义面板或标题/分组时，Client 用 `ctx.get('settingsHub').register({ id, title, settingsNs?, group?, render? })` 注册条目（`render` 放你自己的 React 设置面板），disposer 放进 `ctx.effect`。契约见 `@weerkuon/dsh-settings-hub/contract` 的 `SettingsHubEntry`。
+> 插件设置必须放进「第三方插件设置」这个**统一设置页安放地**（包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，客户端服务 `settingsHub`，设置分区 `third-party-settings`）——目的不是被展示成卡片，而是让你的设置 UI 在这里有落脚点，用户不用为你的插件另找设置入口。不要自建新的设置侧栏分区。从一开始就按此规划：Host 导出 Schemastery `Config` 即被自动发现成通用表单；需要自定义面板或标题/分组时，Client 用 `ctx.get('settingsHub').register({ id, title, settingsNs?, group?, render? })` 注册条目（`render` 放你自己的 React 设置面板），disposer 放进 `ctx.effect`。契约见 `@weerkuon/dsh-settings-hub/contract` 的 `SettingsHubEntry`。
 
 ## 提示词二 — 已有项目（改造接入）
 
-> 请把现有插件的设置页面放进「第三方插件设置」统一入口（包名 `@weerkuon/dsh-settings-hub`（DSH bundle 登记名 `dsh-settings-hub`），服务 `settingsHub`，分区 `third-party-settings`）——不只是生成卡片，而是让你已有的设置 UI 在这里有安放地，用户不用为你的插件另找设置页。不要新建设置侧栏分区。已有 `Config` 会自动生成通用表单、无需改代码；要在统一入口里自定义面板或标题/分组，就在 Client 用 `ctx.get('settingsHub').register({ id, title, settingsNs: '<现有命名空间>', render? })` 绑定它（`render` 填自定义 React 设置面板），disposer 放进 `ctx.effect`。`settingsNs` 绑定已有命名空间时，本页只显示一张合并卡、不会与 Config 自动发现的卡重复。契约见 `@weerkuon/dsh-settings-hub/contract` 的 `SettingsHubEntry`。
+> 请把现有插件的设置页面放进「第三方插件设置」统一入口（包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，服务 `settingsHub`，分区 `third-party-settings`）——不只是生成卡片，而是让你已有的设置 UI 在这里有安放地，用户不用为你的插件另找设置页。不要新建设置侧栏分区。已有 `Config` 会自动生成通用表单、无需改代码；要在统一入口里自定义面板或标题/分组，就在 Client 用 `ctx.get('settingsHub').register({ id, title, settingsNs: '<现有命名空间>', render? })` 绑定它（`render` 填自定义 React 设置面板），disposer 放进 `ctx.effect`。`settingsNs` 绑定已有命名空间时，本页只显示一张合并卡、不会与 Config 自动发现的卡重复。契约见 `@weerkuon/dsh-settings-hub/contract` 的 `SettingsHubEntry`。
 
 ## 提示词三 — 双入口兜底（推荐，与上面任一版叠加）
 
