@@ -43,7 +43,7 @@ dsh plugin --profile web add ./dsh-settings-hub
 
 ```sh
 npm pack
-dsh plugin --profile web add ./weerkuon-dsh-settings-hub-0.1.0-beta.2.tgz
+dsh plugin --profile web add ./weerkuon-dsh-settings-hub-<版本>.tgz
 ```
 
 安装后确认插件在插件列表中处于启用状态，并重启 DSH。卸载：
@@ -93,7 +93,7 @@ LICENSE
 | 3 | 打开该页 | 顶部有工具栏：排序方式 / 列数 / 行密度 / 每页行数 / 搜索 |
 | 4 | 列表区 | 已安装且带配置的插件显示为卡片 |
 | 5 | 修改「列数」 | 卡片网格列数变化，刷新后保持 |
-| 6 | 点击卡片「配置设置」 | 进入该插件的配置表单 |
+| 6 | 点击卡片「插件设置」 | 进入该插件的配置表单 |
 | 7 | 修改字段后失焦 | 无报错，重新打开值保持 |
 | 8 | 插件页 | 条目名称、描述、图标显示正常 |
 

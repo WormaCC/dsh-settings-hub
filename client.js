@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshSettingsHub'
     const SECTION_ID = 'third-party-settings'
     const SELF_NS = 'settings-hub'
+    const MAIN_PANEL_ID = 'dsh-settings-hub'
     const UNGROUPED = '__ungrouped__'
     const UNINTEGRATED = '__unintegrated__'
     const ARCHIVED = '__archived__'
@@ -50,7 +51,7 @@ window.__ModuleLoader__.load({
      * ship the text with the client bundle and render it directly. Kept in sync
      * with docs/人工开发者指南.md and docs/AI-Agent接入指南.md at release time.
      */
-const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入「第三方插件设置」\r\n\r\n面向**人工开发者**：你在任意模式下开发 DSH 插件，希望把设置页面接入统一入口，而不是自建新的设置侧栏分区。如果你要让 AI Agent 来做这件事，请改用《AI Agent 接入指南》里的提示词。\r\n\r\n统一入口信息：包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，设置分区 id `third-party-settings`，客户端服务 `settingsHub`。\r\n\r\n---\r\n\r\n## 0. 核心目的（先读这段）\r\n\r\n本插件**不只是展示插件卡片**。它真正提供的，是 `settingsHub` 这个客户端服务——一个**统一的设置页安放地**：第三方插件把自己的设置 UI 放进「第三方插件设置」这个入口，用户不必为每个插件找分散的设置页，插件作者也不必自建设置侧栏分区。\r\n\r\n换句话说：只让插件被\"展示成一张卡\"没有意义（那看插件介绍页就够了）。接入的价值在于——**你的设置页面在这里有落脚点**：\r\n\r\n- 绑定已有 `Config` 命名空间 → 用户在这个统一入口里直接填你的配置项（通用表单）；\r\n- 或写 `render` → 把你自己设计的 React 设置面板塞进这个入口；\r\n- 卡片只是这个落脚点的入口，点「配置」即可打开你的设置面板。\r\n\r\n---\r\n\r\n## 1. 两条接入路径\r\n\r\n### 路径 A：插件有 `Config`（推荐，零代码接入）\r\n\r\n1. 在插件 Host 半导出 `Config`（Schemastery schema）。\r\n2. 安装后本插件会自动发现该设置命名空间，生成一张卡片和通用表单——**这张卡就是你的设置在统一入口里的落脚点**。\r\n3. 若需要自定义标题/分组/图标，仍可用路径 B 注册条目并填 `settingsNs` 绑定同一命名空间。此时本页会把注册条目的标题/描述/面板合并进自动发现的那张卡，**只显示一张卡**（不会重复）；卡 ID 仍是命名空间，`settingsNs` 绑定的表单照常打开。\r\n\r\n### 路径 B：客户端注册（自定义面板）\r\n\r\n在其他插件的 Client 半：\r\n\r\n```js\r\nconst hub = ctx.get('settingsHub')\r\nif (hub) {\r\n  ctx.effect(() => hub.register({\r\n    id: 'my-plugin-settings',\r\n    title: '我的插件设置',\r\n    description: '一句说明',\r\n    group: '我的分组',\r\n    settingsNs: 'my-plugin',   // 可选：绑定 Config 命名空间走通用表单\r\n    hubTitle: '给本页专门写的名称',      // 可选：见第 4 节，默认不显示\r\n    hubDescription: '给本页专门写的简介', // 可选：见第 4 节，默认不显示\r\n    render: () => /* 自定义 React 面板：你的设置页面就安放这里 */, // 可选：替代通用表单\r\n    order: 10,\r\n  }))\r\n}\r\n```\r\n\r\n- `render` 是你自定义设置面板的**真正安放地**：点卡片「配置」后在统一入口里渲染它；`settingsNs` 则是复用 `Config` 通用表单的安放方式。二者至少有一个，用户才有东西可配。\r\n- `register` 返回 disposer，务必放进 `ctx.effect`，卸载时自动注销。\r\n- 只有本插件（`@weerkuon/dsh-settings-hub`）已启用时 `ctx.get('settingsHub')` 才有值；用可选写法，不要硬依赖。\r\n- 条目类型定义：`import type { SettingsHubEntry } from '@weerkuon/dsh-settings-hub/contract'`。\r\n\r\n## 1.5 双入口兜底（推荐：本插件没装/坏了也能配）\r\n\r\n只接本页有一个现实风险：用户新机没装本插件（`@weerkuon/dsh-settings-hub`），或本插件自身加载失败时，你的设置就没有入口了。稳妥做法是**两个入口都注册，但共用同一份设置 UI**：\r\n\r\n1. 把你的设置面板抽成一个函数 `render()`（或只用 `settingsNs` 绑定你的 `Config`），作为**唯一真源**；\r\n2. 像第 1 节那样用 `settingsHub.register({ ..., settingsNs / render })` 接进统一页；\r\n3. **同时**用官方 slot 注册你自己的独立设置页，复用同一个 `render` / `settingsNs`：\r\n\r\n```js\r\n// Client 半：自己的独立设置页（即使本插件不存在也能工作）\r\nctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({\r\n  name: 'settings.section',\r\n  id: 'my-plugin-settings-section',       // 用你自己稳定的前缀，避免撞名\r\n  order: 30,\r\n  label: () => '我的插件设置',             // 走你的 locale.bind，别硬编码\r\n  children: { 'my-plugin-settings.detail': { kind: 'list', scope: 'root' } },\r\n}), render()))                            // render 与统一页共用同一个函数\r\n```\r\n\r\n- 两个入口指向**同一个 render / settingsNs**，只维护一份设置实现，不会重复或不一致。\r\n- `settingsHub` 仍用可选写法：拿不到就只注册独立页，照样能用。\r\n- 从统一页的条目可以跳到独立页：在 `settingsHub.register` 的条目里给出跳转动作，调用设置外壳的 `actions.openSection('my-plugin-settings-section')`（落地前用 `cordis_inspect` 核对当前版本的 slot action 形态；不可用时用普通入口替代）。\r\n\r\n**能力边界（如实说明，别把它当银弹）**：\r\n\r\n| 情况 | 双入口是否救得了 |\r\n|---|---|\r\n| 本插件被禁用/卸载，或只接了统一页 | 救得了——独立页仍在 |\r\n| 本插件 client 逻辑出错但 DSH 其余正常 | 大概率救得了——两条 section 注册彼此独立 |\r\n| 本插件 client `apply` 失败导致 web boot 中止 | 救不了——客户端启动对任一非 active 条目零容忍，整个设置页都起不来 |\r\n\r\n所以双入口防的是「本插件没了/坏了」，不是「整个设置体系崩了」。disposer 都放进 `ctx.effect`，卸载时自动清理。\r\n\r\n## 2. 被识别为「已接入」的判定\r\n\r\n- 调用了 `settingsHub.register` 的条目即为「已接入本插件」；全局开关 `autoPinIntegrated`（默认开）会把这些插件自动置顶到分组首位。\r\n- 只有 `Config` 自动发现、未调用 `settingsHub.register` 的插件会自动收进「未接入本插件」专组（默认开启）。\r\n- 本插件自身不出现在卡片列表里，其设置走设置侧栏入口。\r\n\r\n## 3. 卡片上的名称、介绍与图标（0.7.0）\r\n\r\n每张卡片默认会显示插件名称（拿不到就回退到插件 ID 命名空间）、一句简介，命中时还会显示插件图标，更贴近 DSH 插件页的观感。来源与优先级：\r\n\r\n1. **DSH 插件页元数据（全局默认开启）**：本插件通过 `ctx.remote.pluginInventory.list()` 读取宿主已经准备好的 `meta.title` / `meta.description` / `meta.icon`——也就是第三方在自己 `locale/<语言>.json` 的 `meta.title`/`meta.description` 里写好的名称和简介（缺失时由宿主回退到 `package.json` 的 name/description，图标来自导出的 `./icon` 或 package manifest）。因此\"插件在 DSH 插件页写好的名称和介绍\"会被原样沿用，无需本插件额外配置。按命名空间/模块名规范化匹配，匹配不到才回退到 ID。\r\n2. **本插件接口专用元数据（每张卡默认关闭）**：若插件在 `settingsHub.register` 里额外写了 `hubTitle` / `hubDescription`，可在该卡的「卡片设置」里开启「使用本插件接口写的名称/介绍」；两者都开时**本插件接口的内容优先**。\r\n3. 以上都没有时，显示命名空间 ID + Config schema 的描述。\r\n\r\n开关位置：全局「沿用 DSH 插件页名称/介绍/图标」在右上角齿轮（默认开启）；每张卡的「使用本插件接口写的名称/介绍」在卡片设置里（默认关闭，仅当该插件写了 `hubTitle`/`hubDescription` 时出现）。图标为插件自己的 base64 小图（20px），未命中时仍用本插件内置 SVG 占位，全程无 Emoji。\r\n\r\n## 4. 分组与布局\r\n\r\n- 每个条目可被分配到分组，默认分组为「未分组」。\r\n- 排序、列数、行密度、每页行数、卡片 ID 显示策略在本插件偏好页调整。\r\n- 每张卡片有自己的「卡片设置」齿轮：可在本页置顶、归档（仅本页折叠、不禁用插件）、改归属分组、编辑显示文本（简介/版本手填覆盖、可恢复默认）、查看插件详细介绍。\r\n- 偏好保存在设置文档 `settings-hub` 命名空间，跨浏览器会话共享（不是按浏览器本地存储）。\r\n\r\n## 5. 开发辅助工具（按模式白名单）\r\n\r\n本插件提供 `exposeToolInCreativeMode`（总开关，默认开启）与 `toolAllowedPresets`（默认 `['cordis']`）两个偏好。工具 `settings_hub_guide` 调用即返回精简指南，便于在开发阶段提前规划接入。该工具按会话所属 Agent preset 限制可见模式，**默认仅创造模式 `cordis` 可见**——普通聊天/标准会话不会再看到它；如不需要可关闭总开关。（0.18.0 起门控改为注册单参数 + execute 内版本无关判定，不再依赖 `register` 的第二参。）\r\n\r\n内置 preset id：`standard`（标准）/ `ptc`（PTC）/ `minimal`（极简）/ `cordis`（创造）。白名单改动热生效，但**新建会话才应用**（运行中会话的工具集在首步已确定）。\r\n\r\n开关位置：`设置 → 第三方插件设置 → 右上角齿轮 → 「创造模式工具入口」` 与「工具可见模式」。\r\n\r\n## 6. cordis_inspect_query 调用约定（省 Token）\r\n\r\n`cordis_inspect_query` 的参数**直接放在工具入参最外层，不要包一层 `input`**：\r\n\r\n- 无参方法（如 `Theme.listTokens`）只传 `platform` / `provider` / `method`，不传任何 `input`；\r\n- 若收到 `rejected input: \"input\" must be an object`，说明多传了 `input` 容器——去掉它重试一次即可，**不要重复同一调用**。\r\n\r\n本插件的 `inspectCallHint` 偏好（默认关闭）开启后会把这条约定注入所有 Agent 的系统提示，从源头避免重复试错；右上角齿轮可开启。\r\n\r\n## 7. 红线\r\n\r\n- 不要在文档或代码里写入明文 API Key；密钥字段只显示「已设置/未设置」。\r\n- 不要直接修改 profile 的 `cordis.patch.yml` 或 `node_modules`；用完整的 bundle 安装/更新。\r\n- 设置页只使用 `--dsw-alias-*` 主题 token，保证亮/暗主题都正确。\r\n- **不要把跨插件服务（如 `dsh-settings-hub` / `settingsHub`）写进 client 的 `inject` 依赖**：`inject` 只能声明宿主提供的模块，跨插件服务不在 client 依赖图里，硬依赖会让 fiber 永久停在 `waiting for activation`（页面报「本页插件未能完成同步」）。接入 `settingsHub` 只能用可选写法 `const hub = ctx.get('settingsHub')`，拿不到就跳过，必要时轮询等待，绝不能作为激活前提。\r\n","agent":"# AI Agent 接入指南 — 把插件设置接入「第三方插件设置」\r\n\r\n面向 **AI Agent 开发者**：把下面对应的提示词发给 Agent，让它把插件设置页面规划到统一入口。人工开发者请改用《人工开发者指南》。\r\n\r\n统一入口信息：包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，服务 `settingsHub`，设置分区 `third-party-settings`。\r\n\r\n---\r\n\r\n## 前提（重要）\r\n\r\n**以下两套提示词只用于「没有暴露 `settings_hub_guide` 工具」的对话**（普通聊天、Standard、PTC 或未给工具暴露口的自定义预设）。\r\n\r\n如果当前对话能调用 `settings_hub_guide` 工具，直接调用它即可拿到接入指南，**无需粘贴下面的提示词**。工具默认仅在创造模式 `cordis` 可见，可用右上角齿轮的「工具可见模式」调整。\r\n\r\n**关键红线（务必转达给 Agent）**：不要把 `dsh-settings-hub` 或 `settingsHub` 这类跨插件服务写进插件的 client `inject` 依赖。`inject` 只能声明宿主提供的模块；跨插件服务不在 client 依赖图里，写成硬依赖会让 fiber 永久停在 `waiting for activation`，页面报「本页插件未能完成同步」。接入 `settingsHub` 只能用可选写法 `const hub = ctx.get('settingsHub')`，拿不到就跳过或轮询，绝不能作为激活前提。\r\n\r\n---\r\n\r\n## 提示词一 — 全新开发（还没开始，作为开发要求之一）\r\n\r\n> 插件设置必须放进「第三方插件设置」这个**统一设置页安放地**（包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，客户端服务 `settingsHub`，设置分区 `third-party-settings`）——目的不是被展示成卡片，而是让你的设置 UI 在这里有落脚点，用户不用为你的插件另找设置入口。不要自建新的设置侧栏分区。从一开始就按此规划：Host 导出 Schemastery `Config` 即被自动发现成通用表单；需要自定义面板或标题/分组时，Client 用 `ctx.get('settingsHub').register({ id, title, settingsNs?, group?, render? })` 注册条目（`render` 放你自己的 React 设置面板），disposer 放进 `ctx.effect`。契约见 `@weerkuon/dsh-settings-hub/contract` 的 `SettingsHubEntry`。\r\n\r\n## 提示词二 — 已有项目（改造接入）\r\n\r\n> 请把现有插件的设置页面放进「第三方插件设置」统一入口（包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，服务 `settingsHub`，分区 `third-party-settings`）——不只是生成卡片，而是让你已有的设置 UI 在这里有安放地，用户不用为你的插件另找设置页。不要新建设置侧栏分区。已有 `Config` 会自动生成通用表单、无需改代码；要在统一入口里自定义面板或标题/分组，就在 Client 用 `ctx.get('settingsHub').register({ id, title, settingsNs: '<现有命名空间>', render? })` 绑定它（`render` 填自定义 React 设置面板），disposer 放进 `ctx.effect`。`settingsNs` 绑定已有命名空间时，本页只显示一张合并卡、不会与 Config 自动发现的卡重复。契约见 `@weerkuon/dsh-settings-hub/contract` 的 `SettingsHubEntry`。\r\n\r\n## 提示词三 — 双入口兜底（推荐，与上面任一版叠加）\r\n\r\n> 在接入统一入口的同时，再给你的插件注册一个**独立设置页**做兜底：把设置面板抽成一个 `render()` 函数（或只绑定你的 `Config` 命名空间）作为唯一真源，既传给 `settingsHub.register({ ..., settingsNs / render })`，也用 `ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: '<你的稳定前缀>-settings-section', order: 30, label: <你的 locale>, children: { '<你的前缀>.detail': { kind: 'list', scope: 'root' } } }), render)` 注册自己的独立页（id 用你自己稳定的前缀，避免撞名；disposer 放进 `ctx.effect`）。两入口共用同一个 `render` / `settingsNs`，只维护一份实现。这样即使本插件没装或被禁用，用户仍能从你自己的独立页配置插件；`settingsHub` 仍用可选写法，拿不到就只保留独立页。注意能力边界：这只能防「本插件没了/坏了」，若本插件 client `apply` 失败导致 web boot 中止则整个设置页都起不来。落地前用 `cordis_inspect` 核对当前版本的 slot action 形态。\r\n\r\n---\r\n\r\n## 两套提示词对应的接入路径\r\n\r\n- **全新开发**：导出 `Config` 是最省事的路径（零代码，通用表单即落脚点）；只有需要自定义 React 面板或标题/分组/图标时才走 `settingsHub.register` 的 `render`。\r\n- **已有项目**：优先复用现有 `Config` 命名空间（`settingsNs` 绑定，不重复造表单）；要自定义面板就用 `render`。`settingsNs` 命中自动发现的命名空间时会合并成一张卡，不会出现两张重复卡。\r\n- 凡调用 `settingsHub.register` 的插件即视为「已接入」，全局开关 `autoPinIntegrated`（默认开）会把它自动置顶；卡片上的「配置设置」按钮（或点整张卡片）就是打开这块安放地的入口。\r\n- **双入口兜底**（提示词三）与上面任一版叠加：多注册一个自己的独立设置页、共用同一份 `render`/`settingsNs`，防止本插件缺失时用户无处配置；不增加第二份设置实现。\r\n"}
+const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入「第三方插件设置」\n\n面向**人工开发者**：你在任意模式下开发 DSH 插件，希望把设置页面接入统一入口，而不是自建新的设置侧栏分区。如果你要让 AI Agent 来做这件事，请改用《AI Agent 接入指南》里的提示词。\n\n统一入口信息：包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，设置分区 id `third-party-settings`，客户端服务 `settingsHub`。\n\n---\n\n## 0. 核心目的（先读这段）\n\n本插件**不只是展示插件卡片**。它真正提供的，是 `settingsHub` 这个客户端服务——一个**统一的设置页安放地**：第三方插件把自己的设置 UI 放进「第三方插件设置」这个入口，用户不必为每个插件找分散的设置页，插件作者也不必自建设置侧栏分区。\n\n换句话说：只让插件被\"展示成一张卡\"没有意义（那看插件介绍页就够了）。接入的价值在于——**你的设置页面在这里有落脚点**：\n\n- 绑定已有 `Config` 命名空间 → 用户在这个统一入口里直接填你的配置项（通用表单）；\n- 或写 `render` → 把你自己设计的 React 设置面板塞进这个入口；\n- 卡片只是这个落脚点的入口，点「插件设置」即可打开你的设置面板。\n\n---\n\n## 1. 两条接入路径\n\n### 路径 A：插件有 `Config`（推荐，零代码接入）\n\n1. 在插件 Host 半导出 `Config`（Schemastery schema）。\n2. 安装后本插件会自动发现该设置命名空间，生成一张卡片和通用表单——**这张卡就是你的设置在统一入口里的落脚点**。\n3. 若需要自定义标题/分组/图标，仍可用路径 B 注册条目并填 `settingsNs` 绑定同一命名空间。此时本页会把注册条目的标题/描述/面板合并进自动发现的那张卡，**只显示一张卡**（不会重复）；卡 ID 仍是命名空间，`settingsNs` 绑定的表单照常打开。\n\n### 路径 B：客户端注册（自定义面板）\n\n在其他插件的 Client 半：\n\n```js\nconst hub = ctx.get('settingsHub')\nif (hub) {\n  ctx.effect(() => hub.register({\n    id: 'my-plugin-settings',\n    title: '我的插件设置',\n    description: '一句说明',\n    group: '我的分组',\n    settingsNs: 'my-plugin',   // 可选：绑定 Config 命名空间走通用表单\n    hubTitle: '给本页专门写的名称',      // 可选：见第 4 节，默认不显示\n    hubDescription: '给本页专门写的简介', // 可选：见第 4 节，默认不显示\n    render: () => /* 自定义 React 面板：你的设置页面就安放这里 */, // 可选：替代通用表单\n    order: 10,\n  }))\n}\n```\n\n- `render` 是你自定义设置面板的**真正安放地**：点卡片「插件设置」后在统一入口里渲染它；`settingsNs` 则是复用 `Config` 通用表单的安放方式。二者至少有一个，用户才有东西可配。\n- `register` 返回 disposer，务必放进 `ctx.effect`，卸载时自动注销。\n- 只有本插件（`@weerkuon/dsh-settings-hub`）已启用时 `ctx.get('settingsHub')` 才有值；用可选写法，不要硬依赖。\n- 条目类型定义：`import type { SettingsHubEntry } from '@weerkuon/dsh-settings-hub/contract'`。\n\n## 1.5 双入口兜底（推荐：本插件没装/坏了也能配）\n\n只接本页有一个现实风险：用户新机没装本插件（`@weerkuon/dsh-settings-hub`），或本插件自身加载失败时，你的设置就没有入口了。稳妥做法是**两个入口都注册，但共用同一份设置 UI**：\n\n1. 把你的设置面板抽成一个函数 `render()`（或只用 `settingsNs` 绑定你的 `Config`），作为**唯一真源**；\n2. 像第 1 节那样用 `settingsHub.register({ ..., settingsNs / render })` 接进统一页；\n3. **同时**用官方 slot 注册你自己的独立设置页，复用同一个 `render` / `settingsNs`：\n\n```js\n// Client 半：自己的独立设置页（即使本插件不存在也能工作）\nctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({\n  name: 'settings.section',\n  id: 'my-plugin-settings-section',       // 用你自己稳定的前缀，避免撞名\n  order: 30,\n  label: () => '我的插件设置',             // 走你的 locale.bind，别硬编码\n  children: { 'my-plugin-settings.detail': { kind: 'list', scope: 'root' } },\n}), render()))                            // render 与统一页共用同一个函数\n```\n\n- 两个入口指向**同一个 render / settingsNs**，只维护一份设置实现，不会重复或不一致。\n- `settingsHub` 仍用可选写法：拿不到就只注册独立页，照样能用。\n- 从统一页的条目可以跳到独立页：在 `settingsHub.register` 的条目里给出跳转动作，调用设置外壳的 `actions.openSection('my-plugin-settings-section')`（落地前用 `cordis_inspect` 核对当前版本的 slot action 形态；不可用时用普通入口替代）。\n\n**能力边界（如实说明，别把它当银弹）**：\n\n| 情况 | 双入口是否救得了 |\n|---|---|\n| 本插件被禁用/卸载，或只接了统一页 | 救得了——独立页仍在 |\n| 本插件 client 逻辑出错但 DSH 其余正常 | 大概率救得了——两条 section 注册彼此独立 |\n| 本插件 client `apply` 失败导致 web boot 中止 | 救不了——客户端启动对任一非 active 条目零容忍，整个设置页都起不来 |\n\n所以双入口防的是「本插件没了/坏了」，不是「整个设置体系崩了」。disposer 都放进 `ctx.effect`，卸载时自动清理。\n\n## 1.6 踩坑手册（DSH 插件开发与发布）\n\n以下是本项目在 DSH 插件开发、打包、发布中真实踩过的坑，按「现象 → 原因 → 做法」记录，写给你和你的 AI Agent：\n\n### 1.6.1 npm 包名 vs 客户端模块 id（最容易踩）\n\n- **现象**：DSH 插件详情页「包含的组件」能看到条目，但点击进不去；或设置侧栏入口时有时无。\n- **原因**：`package.json` 的 `name` 改成 `@scope/name` 后，`client.js` 里 `window.__ModuleLoader__.load({ id })` 仍是旧的无 scope 名，profile 的 link 安装目录、依赖键、bundle 列表、`cordis.patch.yml` 的 `name` 也还是旧名。DSH 的 client-modules 以**包名**识别 factory，名称不一致时 client half 不加载。\n- **做法**：发布前把这几处名字统一检查一遍并保持一致：\n  - `package.json` 的 `name`（如 `@weerkuon/dsh-settings-hub`）\n  - `client.js` 里的 `id: '@weerkuon/dsh-settings-hub'`\n  - `package.json` 的 `dsh.client.inject`（包级依赖）与 `peerDependencies`\n  - `cordis.patch.yml` 中行的 `name`\n  - 本地安装：`node_modules/@scope/name` 的目录名、profile 的 `package.json` 依赖键与 `dsh.profile.bundles`、`pnpm-lock.yaml`\n- **本项目的真实教训**：`0.1.0-beta.0` 发布时只改了 `package.json`，漏了上述所有地方，结果 **DSH 插件详情页入口失效**；但设置侧栏的 `settings.section` 主入口仍可用（因为侧栏直接列出 section，不依赖插件页认领）。`0.1.0-beta.2` 才把全链路统一为 scope 名。\n\n### 1.6.2 插件详情页入口是按模块名认领的\n\n- 插件详情页的「配置」入口只在**注册该 `settings.section` 的模块名等于该组合包/行的包名**时才会出现；模块名与包名不一致，入口就不会出现。\n- 组件列表只是静态扫描 manifest，不代表运行时真实加载成功；不要用它判断「入口已注册成功」。\n- 验证方法：打开插件详情页，看是否出现配置入口并能进入，再打开设置侧栏确认主入口也在。\n\n### 1.6.3 「双入口」到底指什么\n\n- 这里的双入口指**两个消费入口**：① 设置侧栏「第三方插件设置」统一页（本插件）；② DSH 插件详情页的配置入口。\n- 不要把它和「第三方插件自己的独立设置页」混为一谈；后者是给其他插件用的兜底（本指南 1.5 节）。\n- 本插件可以为自身在 DSH **主侧边栏**新增一个可选入口（默认关闭，在全局设置 → 常规设置里开启「在主侧边栏显示入口」），用于喜欢把工具放主侧边栏的用户；它不是「双入口」的组成部分。\n\n### 1.6.4 `inject` 里不要写跨插件服务\n\n- 跨插件服务（`settingsHub`）不在 client 依赖图里；写进 `inject` 会让 fiber 永远停在 `waiting for activation`，页面报「本页插件未能完成同步」。\n- 只用可选写法 `ctx.get('settingsHub')`，拿不到就跳过或轮询。\n\n### 1.6.5 本地 link 安装与包目录\n\n- 本地目录安装（`link:`）时，DSH 链接该目录；移动或删除源码目录后插件加载失败。\n- 不要在插件目录里执行 `npm install`（运行依赖由 DSH 本体提供）；发布包用 `npm pack`/`pnpm pack` 验证 `files` 列表。\n- Desktop 的 `desktop` profile 由应用独占管理，请用应用内插件页安装，不要用命令行指定该 profile。\n\n### 1.6.6 发布前检查清单\n\n- `node --check client.js`、`node --check index.js`\n- 版本号、`engines.dsh` 范围、包名/模块 id 一致性\n- `locale/zh.json`、`locale/en.json` 的 `meta.description` 与 `meta.detail`（详情文档）是否反映当前功能\n- 文档内嵌副本（`client.js` 的 `BUNDLED_DOCS`）与 `docs/*.md` 是否同步\n- pack 后检查 `.tgz` 实际包含的文件\n\n## 2. 被识别为「已接入」的判定\n\n- 调用了 `settingsHub.register` 的条目即为「已接入本插件」；全局开关 `autoPinIntegrated`（默认开）会把这些插件自动置顶到分组首位。\n- 只有 `Config` 自动发现、未调用 `settingsHub.register` 的插件会自动收进「未接入本插件」专组（默认开启）。\n- 本插件自身不出现在卡片列表里，其设置走设置侧栏入口。\n\n## 3. 卡片上的名称、介绍与图标（0.7.0）\n\n每张卡片默认会显示插件名称（拿不到就回退到插件 ID 命名空间）、一句简介，命中时还会显示插件图标，更贴近 DSH 插件页的观感。来源与优先级：\n\n1. **DSH 插件页元数据（全局默认开启）**：本插件通过 `ctx.remote.pluginInventory.list()` 读取宿主已经准备好的 `meta.title` / `meta.description` / `meta.icon`——也就是第三方在自己 `locale/<语言>.json` 的 `meta.title`/`meta.description` 里写好的名称和简介（缺失时由宿主回退到 `package.json` 的 name/description，图标来自导出的 `./icon` 或 package manifest）。因此\"插件在 DSH 插件页写好的名称和介绍\"会被原样沿用，无需本插件额外配置。按命名空间/模块名规范化匹配，匹配不到才回退到 ID。\n2. **本插件接口专用元数据（每张卡默认关闭）**：若插件在 `settingsHub.register` 里额外写了 `hubTitle` / `hubDescription`，可在该卡的「卡片设置」里开启「使用本插件接口写的名称/介绍」；两者都开时**本插件接口的内容优先**。\n3. 以上都没有时，显示命名空间 ID + Config schema 的描述。\n\n开关位置：全局「沿用 DSH 插件页名称/介绍/图标」在右上角齿轮（默认开启）；每张卡的「使用本插件接口写的名称/介绍」在卡片设置里（默认关闭，仅当该插件写了 `hubTitle`/`hubDescription` 时出现）。图标为插件自己的 base64 小图（20px），未命中时仍用本插件内置 SVG 占位，全程无 Emoji。\n\n## 4. 分组与布局\n\n- 每个条目可被分配到分组，默认分组为「未分组」。\n- 排序、列数、行密度、每页行数、卡片 ID 显示策略在本插件偏好页调整。\n- 每张卡片有自己的「卡片设置」齿轮：可在本页置顶、归档（仅本页折叠、不禁用插件）、改归属分组、编辑显示文本（简介/版本手填覆盖、可恢复默认）、查看插件详细介绍。\n- 偏好保存在设置文档 `settings-hub` 命名空间，跨浏览器会话共享（不是按浏览器本地存储）。\n\n## 5. 开发辅助工具（按模式白名单）\n\n本插件提供 `exposeToolInCreativeMode`（总开关，默认开启）与 `toolAllowedPresets`（默认 `['cordis']`）两个偏好。工具 `settings_hub_guide` 调用即返回精简指南，便于在开发阶段提前规划接入。该工具按会话所属 Agent preset 限制可见模式，**默认仅创造模式 `cordis` 可见**——普通聊天/标准会话不会再看到它；如不需要可关闭总开关。（0.18.0 起门控改为注册单参数 + execute 内版本无关判定，不再依赖 `register` 的第二参。）\n\n内置 preset id：`standard`（标准）/ `ptc`（PTC）/ `minimal`（极简）/ `cordis`（创造）。白名单改动热生效，但**新建会话才应用**（运行中会话的工具集在首步已确定）。\n\n开关位置：`设置 → 第三方插件设置 → 右上角齿轮 → 「创造模式工具入口」` 与「工具可见模式」。\n\n## 6. cordis_inspect_query 调用约定（省 Token）\n\n`cordis_inspect_query` 的参数**直接放在工具入参最外层，不要包一层 `input`**：\n\n- 无参方法（如 `Theme.listTokens`）只传 `platform` / `provider` / `method`，不传任何 `input`；\n- 若收到 `rejected input: \"input\" must be an object`，说明多传了 `input` 容器——去掉它重试一次即可，**不要重复同一调用**。\n\n本插件的 `inspectCallHint` 偏好（默认关闭）开启后会把这条约定注入所有 Agent 的系统提示，从源头避免重复试错；右上角齿轮可开启。\n\n## 7. 红线\n\n- 不要在文档或代码里写入明文 API Key；密钥字段只显示「已设置/未设置」。\n- 不要直接修改 profile 的 `cordis.patch.yml` 或 `node_modules`；用完整的 bundle 安装/更新。\n- 设置页只使用 `--dsw-alias-*` 主题 token，保证亮/暗主题都正确。\n- **不要把跨插件服务（如 `dsh-settings-hub` / `settingsHub`）写进 client 的 `inject` 依赖**：`inject` 只能声明宿主提供的模块，跨插件服务不在 client 依赖图里，硬依赖会让 fiber 永久停在 `waiting for activation`（页面报「本页插件未能完成同步」）。接入 `settingsHub` 只能用可选写法 `const hub = ctx.get('settingsHub')`，拿不到就跳过，必要时轮询等待，绝不能作为激活前提。\n","agent":"# AI Agent 接入指南 — 把插件设置接入「第三方插件设置」\n\n面向 **AI Agent 开发者**：把下面对应的提示词发给 Agent，让它把插件设置页面规划到统一入口。人工开发者请改用《人工开发者指南》。\n\n统一入口信息：包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，服务 `settingsHub`，设置分区 `third-party-settings`。\n\n---\n\n## 前提（重要）\n\n**以下两套提示词只用于「没有暴露 `settings_hub_guide` 工具」的对话**（普通聊天、Standard、PTC 或未给工具暴露口的自定义预设）。\n\n如果当前对话能调用 `settings_hub_guide` 工具，直接调用它即可拿到接入指南，**无需粘贴下面的提示词**。工具默认仅在创造模式 `cordis` 可见，可用右上角齿轮的「工具可见模式」调整。\n\n**关键红线（务必转达给 Agent）**：不要把 `dsh-settings-hub` 或 `settingsHub` 这类跨插件服务写进插件的 client `inject` 依赖。`inject` 只能声明宿主提供的模块；跨插件服务不在 client 依赖图里，写成硬依赖会让 fiber 永久停在 `waiting for activation`，页面报「本页插件未能完成同步」。接入 `settingsHub` 只能用可选写法 `const hub = ctx.get('settingsHub')`，拿不到就跳过或轮询，绝不能作为激活前提。\n\n---\n\n## 提示词一 — 全新开发（还没开始，作为开发要求之一）\n\n> 插件设置必须放进「第三方插件设置」这个**统一设置页安放地**（包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，客户端服务 `settingsHub`，设置分区 `third-party-settings`）——目的不是被展示成卡片，而是让你的设置 UI 在这里有落脚点，用户不用为你的插件另找设置入口。不要自建新的设置侧栏分区。从一开始就按此规划：Host 导出 Schemastery `Config` 即被自动发现成通用表单；需要自定义面板或标题/分组时，Client 用 `ctx.get('settingsHub').register({ id, title, settingsNs?, group?, render? })` 注册条目（`render` 放你自己的 React 设置面板），disposer 放进 `ctx.effect`。契约见 `@weerkuon/dsh-settings-hub/contract` 的 `SettingsHubEntry`。\n\n## 提示词二 — 已有项目（改造接入）\n\n> 请把现有插件的设置页面放进「第三方插件设置」统一入口（包名 / DSH bundle 名 `@weerkuon/dsh-settings-hub`，服务 `settingsHub`，分区 `third-party-settings`）——不只是生成卡片，而是让你已有的设置 UI 在这里有安放地，用户不用为你的插件另找设置页。不要新建设置侧栏分区。已有 `Config` 会自动生成通用表单、无需改代码；要在统一入口里自定义面板或标题/分组，就在 Client 用 `ctx.get('settingsHub').register({ id, title, settingsNs: '<现有命名空间>', render? })` 绑定它（`render` 填自定义 React 设置面板），disposer 放进 `ctx.effect`。`settingsNs` 绑定已有命名空间时，本页只显示一张合并卡、不会与 Config 自动发现的卡重复。契约见 `@weerkuon/dsh-settings-hub/contract` 的 `SettingsHubEntry`。\n\n## 提示词三 — 双入口兜底（推荐，与上面任一版叠加）\n\n> 在接入统一入口的同时，再给你的插件注册一个**独立设置页**做兜底：把设置面板抽成一个 `render()` 函数（或只绑定你的 `Config` 命名空间）作为唯一真源，既传给 `settingsHub.register({ ..., settingsNs / render })`，也用 `ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: '<你的稳定前缀>-settings-section', order: 30, label: <你的 locale>, children: { '<你的前缀>.detail': { kind: 'list', scope: 'root' } } }), render)` 注册自己的独立页（id 用你自己稳定的前缀，避免撞名；disposer 放进 `ctx.effect`）。两入口共用同一个 `render` / `settingsNs`，只维护一份实现。这样即使本插件没装或被禁用，用户仍能从你自己的独立页配置插件；`settingsHub` 仍用可选写法，拿不到就只保留独立页。注意能力边界：这只能防「本插件没了/坏了」，若本插件 client `apply` 失败导致 web boot 中止则整个设置页都起不来。落地前用 `cordis_inspect` 核对当前版本的 slot action 形态。\n\n## 提示词四 — 踩坑自查（发布/改造前必看）\n\n> 在发布或改造 DSH 插件前，请自查以下点：① npm 包名与 `client.js` 的 `window.__ModuleLoader__.load({ id })`、DSH profile 依赖键/链接目录、`cordis.patch.yml` 的 `name` 必须一致（本项目 beta.0 因只改 `package.json` 导致 DSH 插件详情页入口失效）；② 插件详情页的配置入口按**模块名=包名**认领，组件列表只是静态扫描，不能证明运行时加载成功；③ 不要把 `settingsHub` 这类跨插件服务写进 client `inject`，只能用可选 `ctx.get('settingsHub')`；④ 不要把「双入口」（设置侧栏统一页 + 插件详情页入口）与第三方插件自己的独立设置页兜底混为一谈。完整教训见《人工开发者指南》1.6 节。\n\n---\n\n## 两套提示词对应的接入路径\n\n- **全新开发**：导出 `Config` 是最省事的路径（零代码，通用表单即落脚点）；只有需要自定义 React 面板或标题/分组/图标时才走 `settingsHub.register` 的 `render`。\n- **已有项目**：优先复用现有 `Config` 命名空间（`settingsNs` 绑定，不重复造表单）；要自定义面板就用 `render`。`settingsNs` 命中自动发现的命名空间时会合并成一张卡，不会出现两张重复卡。\n- 凡调用 `settingsHub.register` 的插件即视为「已接入」，全局开关 `autoPinIntegrated`（默认开）会把它自动置顶；卡片上的「插件设置」按钮（或点整张卡片）就是打开这块安放地的入口。\n- **双入口兜底**（提示词三）与上面任一版叠加：多注册一个自己的独立设置页、共用同一份 `render`/`settingsNs`，防止本插件缺失时用户无处配置；不增加第二份设置实现。\n"}
 
     const zh = {
       nav: '第三方插件设置',
@@ -77,7 +78,7 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
       empty: '还没有可显示的插件设置。装入带配置的插件后，会出现在这里。',
       registered: '共 {n} 项',
       apiHint: '其他插件可通过 settingsHub 服务或 third-party-settings.item 子槽接入。',
-      config: '配置设置',
+      config: '插件设置',
       back: '返回列表',
       sourceAuto: '自动发现',
       sourcePlugin: '插件注册',
@@ -127,6 +128,11 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
       inspectHintHint: '开启后向所有 Agent 注入一条提示，避免 cordis_inspect_query 因多传 input 反复报错（默认关闭）。',
       markdownRendering: 'Markdown 渲染',
       markdownRenderingHint: '开启后，开发文档按 Markdown 格式渲染（标题/列表/代码块/链接等）；关闭则显示原始文本（默认开启）。',
+      settingsTabGeneral: '常规设置',
+      settingsTabOther: '其他设置',
+      settingsTabAdvanced: '高级设置',
+      mainSidebarEntry: '在主侧边栏显示入口',
+      mainSidebarEntryHint: '开启后，DSH 主侧边栏新增「第三方插件设置」入口，点击后直接打开本页；默认关闭。关闭后主侧边栏入口立即移除，不影响设置侧栏主入口。',
       dragHint: '自定义顺序时，点「进入排序模式」后可用按钮或拖动调整顺序。',
       enterSorting: '进入排序模式',
       exitSorting: '退出排序模式',
@@ -250,7 +256,7 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
       empty: 'No plugin settings to show yet. Plugins with configuration will appear here.',
       registered: '{n} entries',
       apiHint: 'Other plugins can plug in through the settingsHub service or the third-party-settings.item slot.',
-      config: 'Configure settings',
+      config: 'Plugin settings',
       back: 'Back to list',
       sourceAuto: 'Auto-discovered',
       sourcePlugin: 'Plugin-registered',
@@ -300,6 +306,11 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
       inspectHintHint: 'When on, injects a hint to all agents so cordis_inspect_query is not mis-called with an input wrapper (off by default).',
       markdownRendering: 'Markdown rendering',
       markdownRenderingHint: 'When on, the developer guide renders as Markdown (headings, lists, code blocks, links); off shows raw text (on by default).',
+      settingsTabGeneral: 'General settings',
+      settingsTabOther: 'Other settings',
+      settingsTabAdvanced: 'Advanced settings',
+      mainSidebarEntry: 'Show entry in main sidebar',
+      mainSidebarEntryHint: 'When on, adds a Third-party plugin settings entry to the DSH main sidebar that opens this page; off by default. Turning it off removes the main-sidebar entry immediately without affecting the Settings sidebar entry.',
       dragHint: 'In custom order, click “Enter sorting mode” to reorder cards with buttons or dragging.',
       enterSorting: 'Enter sorting mode',
       exitSorting: 'Exit sorting mode',
@@ -400,6 +411,12 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
 
     const CSS = `
       .dsh-hub { display:flex; flex-direction:column; gap:16px; color:var(--dsw-alias-label-primary); }
+      .dsh-hub-standalone { padding:24px; box-sizing:border-box; }
+      .dsh-hub-tabs { display:flex; gap:4px; border-bottom:1px solid var(--dsw-alias-border-l1); }
+      .dsh-hub-tab { border:0; border-bottom:2px solid transparent; background:transparent; color:var(--dsw-alias-label-secondary); padding:8px 12px; font-size:13px; cursor:pointer; margin-bottom:-1px; }
+      .dsh-hub-tab:hover { color:var(--dsw-alias-label-primary); }
+      .dsh-hub-tab[data-active="true"] { color:var(--dsw-alias-brand-primary); border-bottom-color:var(--dsw-alias-brand-primary); font-weight:600; }
+      .dsh-hub-tabpanel { display:flex; flex-direction:column; gap:14px; }
       .dsh-hub-head { display:flex; align-items:flex-start; gap:10px; }
       .dsh-hub-head-main { flex:1; min-width:0; }
       .dsh-hub-head-actions { display:flex; gap:8px; flex-shrink:0; }
@@ -461,8 +478,8 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
       .dsh-hub-badge { font-size:11px; padding:1px 6px; border-radius:999px; border:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); }
       .dsh-hub-source-badge { border-color:var(--dsw-alias-brand-primary); color:var(--dsw-alias-brand-primary); cursor:help; margin-left:6px; }
       .dsh-hub-badge[data-native="true"] { border-color:var(--dsw-alias-brand-primary); color:var(--dsw-alias-brand-primary); }
-      .dsh-hub-card-actions { margin-top:auto; display:flex; justify-content:flex-end; gap:6px; }
-      .dsh-hub-btn { border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); border-radius:8px; padding:5px 10px; font-size:12px; cursor:pointer; }
+      .dsh-hub-card-actions { margin-top:auto; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+      .dsh-hub-btn { border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); border-radius:8px; padding:6px 12px; font-size:13px; cursor:pointer; }
       .dsh-hub-btn:hover { border-color:var(--dsw-alias-border-l2); }
       .dsh-hub-btn:disabled { opacity:.5; cursor:not-allowed; }
       .dsh-hub-icon-btn { border:1px solid var(--dsw-alias-border-l1); background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); border-radius:8px; width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
@@ -470,7 +487,8 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
       .dsh-hub-detail { display:flex; flex-direction:column; gap:14px; }
       .dsh-hub-detail-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
       .dsh-hub-detail-title { font-size:16px; font-weight:600; margin:0; }
-      .dsh-hub-detail-config { margin-left:auto; }
+      .dsh-hub-detail-config { margin-left:auto; padding:8px 16px; font-size:14px; font-weight:600; }
+      .dsh-hub-card-config { padding:8px 16px; font-size:13px; font-weight:600; }
       .dsh-hub-form { display:flex; flex-direction:column; }
       .dsh-hub-row { display:flex; flex-direction:column; gap:5px; padding:10px 0; border-bottom:1px solid var(--dsw-alias-border-l1); }
       .dsh-hub-row:last-child { border-bottom:0; }
@@ -1127,12 +1145,13 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
       )
     }
 
-    /** This plugin's own preference page: layout controls + grouping + creative tool flag. */
+    /** This plugin's own preference page: tabbed settings for layout, workflow and tools. */
     function PluginSettings({ ctx, t, prefs, prefsSnap, writable, onDone, writePref, saveFailed, archivedItems = [] }) {
       const archivedIds = Array.isArray(prefs.archived) ? prefs.archived : []
       const [groupDraft, setGroupDraft] = React.useState('')
       const [nativeDraft, setNativeDraft] = React.useState('')
       const [nativeVisibleCount, setNativeVisibleCount] = React.useState(null)
+      const [tab, setTab] = React.useState('general')
 
       const groupOrder = Array.isArray(prefs.groupOrder) ? prefs.groupOrder : []
       const groups = groupOrder.filter((g) => g && g !== UNGROUPED)
@@ -1154,6 +1173,12 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
         : nativeNamespaces.length
       const nativeVisible = nativeNamespaces.slice(0, nativeEffectiveVisible)
 
+      const tabs = [
+        ['general', t('settingsTabGeneral')],
+        ['other', t('settingsTabOther')],
+        ['advanced', t('settingsTabAdvanced')],
+      ]
+
       return h('div', { className: 'dsh-hub-detail' },
         h('div', { className: 'dsh-hub-detail-head' },
           h('button', { className: 'dsh-hub-btn', type: 'button', onClick: onDone }, '← ' + t('back')),
@@ -1164,322 +1189,345 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
         prefsSnap && prefsSnap.status === 'ready' && !writable ? h('p', { className: 'dsh-hub-error' }, t('readOnly')) : null,
         saveFailed ? h('p', { className: 'dsh-hub-error', role: 'alert' }, t('saveFailedHint')) : null,
 
-        h('div', { className: 'dsh-hub-section' },
-          h('h3', { className: 'dsh-hub-section-title' }, t('groupLabel')),
-          h('p', { className: 'dsh-hub-hintline' }, t('groupNone')),
-          ...groups.map((group) => h('div', { className: 'dsh-hub-group-row', key: group },
-            h('span', { className: 'dsh-hub-group-name' }, group),
-            h('div', { className: 'dsh-hub-group-actions' },
-              h('button', {
-                className: 'dsh-hub-btn', type: 'button', disabled: !writable,
-                onClick: () => {
-                  const name = window.prompt(t('groupNamePrompt'), group)
-                  if (name === null || name.trim() === '' || name === group) return
-                  const trimmed = name.trim()
-                  if (groups.includes(trimmed)) { window.alert(t('groupExists')); return }
-                  writePref('groupOrder', groupOrder.map((g) => (g === group ? trimmed : g)))
-                  const assign = { ...(prefs.groupAssign || {}) }
-                  for (const key of Object.keys(assign)) if (assign[key] === group) assign[key] = trimmed
-                  writePref('groupAssign', assign)
-                },
-              }, t('groupRename')),
-              h('button', {
-                className: 'dsh-hub-btn', type: 'button', disabled: !writable,
-                onClick: () => {
-                  const assign = { ...(prefs.groupAssign || {}) }
-                  for (const key of Object.keys(assign)) if (assign[key] === group) delete assign[key]
-                  writePref('groupAssign', assign)
-                  writePref('groupOrder', groupOrder.filter((g) => g !== group))
-                },
-              }, t('groupDelete')),
-            ),
-          )),
-          h('div', { className: 'dsh-hub-arr-row' },
-            h('input', {
-              className: 'dsh-hub-input dsh-hub-input-wide', value: groupDraft, disabled: !writable,
-              placeholder: t('groupNamePrompt'),
-              onChange: (event) => setGroupDraft(event.target.value),
-            }),
-            h('button', {
-              className: 'dsh-hub-btn', type: 'button', disabled: !writable || groupDraft.trim() === '',
-              onClick: () => {
-                const trimmed = groupDraft.trim()
-                if (groups.includes(trimmed)) { window.alert(t('groupExists')); return }
-                writePref('groupOrder', [...groupOrder, trimmed])
-                setGroupDraft('')
-              },
-            }, t('groupAdd')),
-          ),
+        h('div', { className: 'dsh-hub-tabs', role: 'tablist', 'aria-label': t('settings') },
+          ...tabs.map(([id, label]) => h('button', {
+            key: id, type: 'button', role: 'tab', className: 'dsh-hub-tab',
+            'aria-selected': tab === id ? 'true' : 'false',
+            'data-active': tab === id ? 'true' : undefined,
+            onClick: () => setTab(id),
+          }, label)),
         ),
 
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-field' },
-            h('span', { className: 'dsh-hub-label' }, t('navPosition')),
-            h('select', {
-              className: 'dsh-hub-select', value: navPosition, disabled: !writable,
-              onChange: (event) => writePref('navPosition', event.target.value),
-            },
-              h('option', { value: 'default' }, t('navDefault')),
-              h('option', { value: 'top' }, t('navTop')),
-              h('option', { value: 'bottom' }, t('navBottom')),
-            ),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('navPositionHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-field' },
-            h('span', { className: 'dsh-hub-label' }, t('sortStrategy')),
-            h('select', {
-              className: 'dsh-hub-select', value: sortStrategy, disabled: !writable,
-              onChange: (event) => writePref('sortStrategy', event.target.value),
-            },
-              h('option', { value: 'buttons' }, t('sortButtons')),
-              h('option', { value: 'drag' }, t('sortDrag')),
-            ),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('sortStrategyHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: includeNativePlugins,
-              onChange: (event) => writePref('includeNativePlugins', event.target.checked),
-            }),
-            h('span', null, t('includeNative')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('includeNativeHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('h3', { className: 'dsh-hub-section-title' }, t('nativeList')),
-          h('p', { className: 'dsh-hub-hintline' }, t('nativeListHint')),
-          ...nativeVisible.map((ns) => h('div', { className: 'dsh-hub-group-row', key: ns },
-            h('span', { className: 'dsh-hub-group-name' }, ns),
-            h('div', { className: 'dsh-hub-group-actions' },
-              h('button', {
-                className: 'dsh-hub-btn', type: 'button', disabled: !writable,
-                onClick: () => writePref('nativeNamespaces', nativeNamespaces.filter((item) => item !== ns)),
-              }, t('remove')),
-            ),
-          )),
-          nativeCollapsed ? h('button', {
-            className: 'dsh-hub-btn', type: 'button',
-            onClick: () => setNativeVisibleCount(nativeExpandAll
-              ? nativeNamespaces.length
-              : Math.min(nativeEffectiveVisible + nativeStep, nativeNamespaces.length)),
-          }, t('expandRemaining').replace('{n}', String(nativeNamespaces.length - nativeEffectiveVisible))) : null,
-          nativeCollapsed && nativeEffectiveVisible > nativeInitial ? h('button', {
-            className: 'dsh-hub-btn', type: 'button',
-            onClick: () => setNativeVisibleCount(nativeInitial),
-          }, t('collapseList')) : null,
-          h('div', { className: 'dsh-hub-arr-row' },
-            h('input', {
-              className: 'dsh-hub-input dsh-hub-input-wide', value: nativeDraft, disabled: !writable,
-              placeholder: t('nativeListPlaceholder'),
-              onChange: (event) => setNativeDraft(event.target.value),
-            }),
-            h('button', {
-              className: 'dsh-hub-btn', type: 'button', disabled: !writable || nativeDraft.trim() === '',
-              onClick: () => {
-                const trimmed = nativeDraft.trim()
-                if (!nativeNamespaces.includes(trimmed)) writePref('nativeNamespaces', [...nativeNamespaces, trimmed])
-                setNativeDraft('')
-              },
-            }, t('add')),
-          ),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('h3', { className: 'dsh-hub-section-title' }, t('nativeListCollapse')),
-          h('p', { className: 'dsh-hub-hintline' }, t('nativeListCollapseHint')),
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: nativeCollapse,
-              onChange: (event) => { writePref('nativeListCollapse', event.target.checked); setNativeVisibleCount(null) },
-            }),
-            h('span', null, t('nativeListCollapse')),
-          ),
-          h('label', { className: 'dsh-hub-field' },
-            h('span', { className: 'dsh-hub-label' }, t('nativeListInitial')),
-            h('input', {
-              className: 'dsh-hub-input', type: 'number', min: 1, step: 1, disabled: !writable,
-              value: nativeInitial,
-              onChange: (event) => {
-                const value = Number.parseInt(event.target.value, 10)
-                if (Number.isFinite(value) && value >= 1) { writePref('nativeListInitial', value); setNativeVisibleCount(null) }
-              },
-            }),
-          ),
-          h('label', { className: 'dsh-hub-field' },
-            h('span', { className: 'dsh-hub-label' }, t('nativeListStep')),
-            h('input', {
-              className: 'dsh-hub-input', type: 'number', min: 1, step: 1, disabled: !writable,
-              value: nativeStep,
-              onChange: (event) => {
-                const value = Number.parseInt(event.target.value, 10)
-                if (Number.isFinite(value) && value >= 1) writePref('nativeListStep', value)
-              },
-            }),
-          ),
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: nativeExpandAll,
-              onChange: (event) => writePref('nativeListExpandAll', event.target.checked),
-            }),
-            h('span', null, t('nativeListExpandAll')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('nativeListExpandAllHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('h3', { className: 'dsh-hub-section-title' }, t('archive')),
-          h('p', { className: 'dsh-hub-hintline' }, t('archiveHint')),
-          ...archivedItems.map((item) => h('div', { className: 'dsh-hub-group-row', key: item.id },
-            h('span', { className: 'dsh-hub-group-name' }, item.title),
-            h('button', {
-              className: 'dsh-hub-btn', type: 'button', disabled: !writable,
-              onClick: () => writePref('archived', archivedIds.filter((id) => id !== item.id)),
-            }, t('unarchive')),
-          )),
-          archivedItems.length === 0 ? h('p', { className: 'dsh-hub-hintline' }, t('archivedEmpty')) : null,
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: prefs.showUnintegrated !== false,
-              onChange: (event) => writePref('showUnintegrated', event.target.checked),
-            }),
-            h('span', null, t('showUnintegrated')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('showUnintegratedHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: prefs.autoPinIntegrated !== false,
-              onChange: (event) => writePref('autoPinIntegrated', event.target.checked),
-            }),
-            h('span', null, t('autoPinIntegrated')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('autoPinIntegratedHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: prefs.showPluginMeta !== false,
-              onChange: (event) => writePref('showPluginMeta', event.target.checked),
-            }),
-            h('span', null, t('showPluginMeta')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('showPluginMetaHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: prefs.showValueSource !== false,
-              onChange: (event) => writePref('showValueSource', event.target.checked),
-            }),
-            h('span', null, t('showValueSource')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('showValueSourceHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: prefs.exposeToolInCreativeMode !== false,
-              onChange: (event) => writePref('exposeToolInCreativeMode', event.target.checked),
-            }),
-            h('span', null, t('creativeTool')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('creativeToolHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('h3', { className: 'dsh-hub-section-title' }, t('toolModesSection')),
-          h('p', { className: 'dsh-hub-hintline' }, t('toolModesHint')),
-          ...TOOL_PRESETS.map((preset) => {
-            const allowed = Array.isArray(prefs.toolAllowedPresets)
-              ? prefs.toolAllowedPresets : ['cordis']
-            return h('label', { className: 'dsh-hub-switch', key: preset.id },
+        tab === 'general' ? h('div', { className: 'dsh-hub-tabpanel', role: 'tabpanel' },
+          h('div', { className: 'dsh-hub-section' },
+            h('h3', { className: 'dsh-hub-section-title' }, t('groupLabel')),
+            h('p', { className: 'dsh-hub-hintline' }, t('groupNone')),
+            ...groups.map((group) => h('div', { className: 'dsh-hub-group-row', key: group },
+              h('span', { className: 'dsh-hub-group-name' }, group),
+              h('div', { className: 'dsh-hub-group-actions' },
+                h('button', {
+                  className: 'dsh-hub-btn', type: 'button', disabled: !writable,
+                  onClick: () => {
+                    const name = window.prompt(t('groupNamePrompt'), group)
+                    if (name === null || name.trim() === '' || name === group) return
+                    const trimmed = name.trim()
+                    if (groups.includes(trimmed)) { window.alert(t('groupExists')); return }
+                    writePref('groupOrder', groupOrder.map((g) => (g === group ? trimmed : g)))
+                    const assign = { ...(prefs.groupAssign || {}) }
+                    for (const key of Object.keys(assign)) if (assign[key] === group) assign[key] = trimmed
+                    writePref('groupAssign', assign)
+                  },
+                }, t('groupRename')),
+                h('button', {
+                  className: 'dsh-hub-btn', type: 'button', disabled: !writable,
+                  onClick: () => {
+                    const assign = { ...(prefs.groupAssign || {}) }
+                    for (const key of Object.keys(assign)) if (assign[key] === group) delete assign[key]
+                    writePref('groupAssign', assign)
+                    writePref('groupOrder', groupOrder.filter((g) => g !== group))
+                  },
+                }, t('groupDelete')),
+              ),
+            )),
+            h('div', { className: 'dsh-hub-arr-row' },
               h('input', {
-                type: 'checkbox', disabled: !writable || prefs.exposeToolInCreativeMode === false,
-                checked: allowed.includes(preset.id),
+                className: 'dsh-hub-input dsh-hub-input-wide', value: groupDraft, disabled: !writable,
+                placeholder: t('groupNamePrompt'),
+                onChange: (event) => setGroupDraft(event.target.value),
+              }),
+              h('button', {
+                className: 'dsh-hub-btn', type: 'button', disabled: !writable || groupDraft.trim() === '',
+                onClick: () => {
+                  const trimmed = groupDraft.trim()
+                  if (groups.includes(trimmed)) { window.alert(t('groupExists')); return }
+                  writePref('groupOrder', [...groupOrder, trimmed])
+                  setGroupDraft('')
+                },
+              }, t('groupAdd')),
+            ),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-field' },
+              h('span', { className: 'dsh-hub-label' }, t('navPosition')),
+              h('select', {
+                className: 'dsh-hub-select', value: navPosition, disabled: !writable,
+                onChange: (event) => writePref('navPosition', event.target.value),
+              },
+                h('option', { value: 'default' }, t('navDefault')),
+                h('option', { value: 'top' }, t('navTop')),
+                h('option', { value: 'bottom' }, t('navBottom')),
+              ),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('navPositionHint')),
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.showMainSidebarEntry === true,
+                onChange: (event) => writePref('showMainSidebarEntry', event.target.checked),
+              }),
+              h('span', null, t('mainSidebarEntry')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('mainSidebarEntryHint')),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-field' },
+              h('span', { className: 'dsh-hub-label' }, t('sortStrategy')),
+              h('select', {
+                className: 'dsh-hub-select', value: sortStrategy, disabled: !writable,
+                onChange: (event) => writePref('sortStrategy', event.target.value),
+              },
+                h('option', { value: 'buttons' }, t('sortButtons')),
+                h('option', { value: 'drag' }, t('sortDrag')),
+              ),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('sortStrategyHint')),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.showUnintegrated !== false,
+                onChange: (event) => writePref('showUnintegrated', event.target.checked),
+              }),
+              h('span', null, t('showUnintegrated')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('showUnintegratedHint')),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.autoPinIntegrated !== false,
+                onChange: (event) => writePref('autoPinIntegrated', event.target.checked),
+              }),
+              h('span', null, t('autoPinIntegrated')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('autoPinIntegratedHint')),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('h3', { className: 'dsh-hub-section-title' }, t('cardDisplayGlobalSection')),
+            h('p', { className: 'dsh-hub-hintline' }, t('cardDisplayGlobalHint')),
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.cardShowDescription !== false,
+                onChange: (event) => writePref('cardShowDescription', event.target.checked),
+              }),
+              h('span', null, t('cardShowDescription')),
+            ),
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.cardShowVersion !== false,
+                onChange: (event) => writePref('cardShowVersion', event.target.checked),
+              }),
+              h('span', null, t('cardShowVersion')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('cardDisplayOverrideHint')),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-field' },
+              h('span', { className: 'dsh-hub-label' }, t('cardIdPolicy')),
+              h('select', {
+                className: 'dsh-hub-select', disabled: !writable,
+                value: prefs.cardIdPolicy || 'both',
+                onChange: (event) => writePref('cardIdPolicy', event.target.value),
+              },
+                h('option', { value: 'both' }, t('cardIdBoth')),
+                h('option', { value: 'nameOnly' }, t('cardIdNameOnly')),
+                h('option', { value: 'idOnly' }, t('cardIdIdOnly')),
+              ),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('cardIdPolicyHint')),
+          ),
+        ) : null,
+
+        tab === 'other' ? h('div', { className: 'dsh-hub-tabpanel', role: 'tabpanel' },
+          h('div', { className: 'dsh-hub-section' },
+            h('h3', { className: 'dsh-hub-section-title' }, t('archive')),
+            h('p', { className: 'dsh-hub-hintline' }, t('archiveHint')),
+            ...archivedItems.map((item) => h('div', { className: 'dsh-hub-group-row', key: item.id },
+              h('span', { className: 'dsh-hub-group-name' }, item.title),
+              h('button', {
+                className: 'dsh-hub-btn', type: 'button', disabled: !writable,
+                onClick: () => writePref('archived', archivedIds.filter((id) => id !== item.id)),
+              }, t('unarchive')),
+            )),
+            archivedItems.length === 0 ? h('p', { className: 'dsh-hub-hintline' }, t('archivedEmpty')) : null,
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.markdownRendering !== false,
+                onChange: (event) => writePref('markdownRendering', event.target.checked),
+              }),
+              h('span', null, t('markdownRendering')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('markdownRenderingHint')),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.showPluginMeta !== false,
+                onChange: (event) => writePref('showPluginMeta', event.target.checked),
+              }),
+              h('span', null, t('showPluginMeta')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('showPluginMetaHint')),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.showValueSource !== false,
+                onChange: (event) => writePref('showValueSource', event.target.checked),
+              }),
+              h('span', null, t('showValueSource')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('showValueSourceHint')),
+          ),
+        ) : null,
+
+        tab === 'advanced' ? h('div', { className: 'dsh-hub-tabpanel', role: 'tabpanel' },
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: includeNativePlugins,
+                onChange: (event) => writePref('includeNativePlugins', event.target.checked),
+              }),
+              h('span', null, t('includeNative')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('includeNativeHint')),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('h3', { className: 'dsh-hub-section-title' }, t('nativeList')),
+            h('p', { className: 'dsh-hub-hintline' }, t('nativeListHint')),
+            ...nativeVisible.map((ns) => h('div', { className: 'dsh-hub-group-row', key: ns },
+              h('span', { className: 'dsh-hub-group-name' }, ns),
+              h('div', { className: 'dsh-hub-group-actions' },
+                h('button', {
+                  className: 'dsh-hub-btn', type: 'button', disabled: !writable,
+                  onClick: () => writePref('nativeNamespaces', nativeNamespaces.filter((item) => item !== ns)),
+                }, t('remove')),
+              ),
+            )),
+            nativeCollapsed ? h('button', {
+              className: 'dsh-hub-btn', type: 'button',
+              onClick: () => setNativeVisibleCount(nativeExpandAll
+                ? nativeNamespaces.length
+                : Math.min(nativeEffectiveVisible + nativeStep, nativeNamespaces.length)),
+            }, t('expandRemaining').replace('{n}', String(nativeNamespaces.length - nativeEffectiveVisible))) : null,
+            nativeCollapsed && nativeEffectiveVisible > nativeInitial ? h('button', {
+              className: 'dsh-hub-btn', type: 'button',
+              onClick: () => setNativeVisibleCount(nativeInitial),
+            }, t('collapseList')) : null,
+            h('div', { className: 'dsh-hub-arr-row' },
+              h('input', {
+                className: 'dsh-hub-input dsh-hub-input-wide', value: nativeDraft, disabled: !writable,
+                placeholder: t('nativeListPlaceholder'),
+                onChange: (event) => setNativeDraft(event.target.value),
+              }),
+              h('button', {
+                className: 'dsh-hub-btn', type: 'button', disabled: !writable || nativeDraft.trim() === '',
+                onClick: () => {
+                  const trimmed = nativeDraft.trim()
+                  if (!nativeNamespaces.includes(trimmed)) writePref('nativeNamespaces', [...nativeNamespaces, trimmed])
+                  setNativeDraft('')
+                },
+              }, t('add')),
+            ),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('h3', { className: 'dsh-hub-section-title' }, t('nativeListCollapse')),
+            h('p', { className: 'dsh-hub-hintline' }, t('nativeListCollapseHint')),
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: nativeCollapse,
+                onChange: (event) => { writePref('nativeListCollapse', event.target.checked); setNativeVisibleCount(null) },
+              }),
+              h('span', null, t('nativeListCollapse')),
+            ),
+            h('label', { className: 'dsh-hub-field' },
+              h('span', { className: 'dsh-hub-label' }, t('nativeListInitial')),
+              h('input', {
+                className: 'dsh-hub-input', type: 'number', min: 1, step: 1, disabled: !writable,
+                value: nativeInitial,
                 onChange: (event) => {
-                  const next = event.target.checked
-                    ? [...new Set([...allowed, preset.id])]
-                    : allowed.filter((id) => id !== preset.id)
-                  writePref('toolAllowedPresets', next)
+                  const value = Number.parseInt(event.target.value, 10)
+                  if (Number.isFinite(value) && value >= 1) { writePref('nativeListInitial', value); setNativeVisibleCount(null) }
                 },
               }),
-              h('span', null, preset.name),
-            )
-          }),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: prefs.inspectCallHint === true,
-              onChange: (event) => writePref('inspectCallHint', event.target.checked),
-            }),
-            h('span', null, t('inspectHint')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('inspectHintHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: prefs.markdownRendering !== false,
-              onChange: (event) => writePref('markdownRendering', event.target.checked),
-            }),
-            h('span', null, t('markdownRendering')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('markdownRenderingHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('h3', { className: 'dsh-hub-section-title' }, t('cardDisplayGlobalSection')),
-          h('p', { className: 'dsh-hub-hintline' }, t('cardDisplayGlobalHint')),
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: prefs.cardShowDescription !== false,
-              onChange: (event) => writePref('cardShowDescription', event.target.checked),
-            }),
-            h('span', null, t('cardShowDescription')),
-          ),
-          h('label', { className: 'dsh-hub-switch' },
-            h('input', {
-              type: 'checkbox', disabled: !writable, checked: prefs.cardShowVersion !== false,
-              onChange: (event) => writePref('cardShowVersion', event.target.checked),
-            }),
-            h('span', null, t('cardShowVersion')),
-          ),
-          h('p', { className: 'dsh-hub-hintline' }, t('cardDisplayOverrideHint')),
-        ),
-
-        h('div', { className: 'dsh-hub-section' },
-          h('label', { className: 'dsh-hub-field' },
-            h('span', { className: 'dsh-hub-label' }, t('cardIdPolicy')),
-            h('select', {
-              className: 'dsh-hub-select', disabled: !writable,
-              value: prefs.cardIdPolicy || 'both',
-              onChange: (event) => writePref('cardIdPolicy', event.target.value),
-            },
-              h('option', { value: 'both' }, t('cardIdBoth')),
-              h('option', { value: 'nameOnly' }, t('cardIdNameOnly')),
-              h('option', { value: 'idOnly' }, t('cardIdIdOnly')),
             ),
+            h('label', { className: 'dsh-hub-field' },
+              h('span', { className: 'dsh-hub-label' }, t('nativeListStep')),
+              h('input', {
+                className: 'dsh-hub-input', type: 'number', min: 1, step: 1, disabled: !writable,
+                value: nativeStep,
+                onChange: (event) => {
+                  const value = Number.parseInt(event.target.value, 10)
+                  if (Number.isFinite(value) && value >= 1) writePref('nativeListStep', value)
+                },
+              }),
+            ),
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: nativeExpandAll,
+                onChange: (event) => writePref('nativeListExpandAll', event.target.checked),
+              }),
+              h('span', null, t('nativeListExpandAll')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('nativeListExpandAllHint')),
           ),
-          h('p', { className: 'dsh-hub-hintline' }, t('cardIdPolicyHint')),
-        ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.exposeToolInCreativeMode !== false,
+                onChange: (event) => writePref('exposeToolInCreativeMode', event.target.checked),
+              }),
+              h('span', null, t('creativeTool')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('creativeToolHint')),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('h3', { className: 'dsh-hub-section-title' }, t('toolModesSection')),
+            h('p', { className: 'dsh-hub-hintline' }, t('toolModesHint')),
+            ...TOOL_PRESETS.map((preset) => {
+              const allowed = Array.isArray(prefs.toolAllowedPresets)
+                ? prefs.toolAllowedPresets : ['cordis']
+              return h('label', { className: 'dsh-hub-switch', key: preset.id },
+                h('input', {
+                  type: 'checkbox', disabled: !writable || prefs.exposeToolInCreativeMode === false,
+                  checked: allowed.includes(preset.id),
+                  onChange: (event) => {
+                    const next = event.target.checked
+                      ? [...new Set([...allowed, preset.id])]
+                      : allowed.filter((id) => id !== preset.id)
+                    writePref('toolAllowedPresets', next)
+                  },
+                }),
+                h('span', null, preset.name),
+              )
+            }),
+          ),
+
+          h('div', { className: 'dsh-hub-section' },
+            h('label', { className: 'dsh-hub-switch' },
+              h('input', {
+                type: 'checkbox', disabled: !writable, checked: prefs.inspectCallHint === true,
+                onChange: (event) => writePref('inspectCallHint', event.target.checked),
+              }),
+              h('span', null, t('inspectHint')),
+            ),
+            h('p', { className: 'dsh-hub-hintline' }, t('inspectHintHint')),
+          ),
+        ) : null,
       )
     }
 
@@ -2456,7 +2504,7 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
                 onClick: (event) => { if (event) event.stopPropagation(); setItemSettings(row) },
               }, h(GearIcon)),
               h('button', {
-                className: 'dsh-hub-btn', type: 'button',
+                className: 'dsh-hub-btn dsh-hub-card-config', type: 'button',
                 onClick: (event) => { if (event) event.stopPropagation(); openEntry(row) },
               }, t('config')),
             ),
@@ -2663,6 +2711,63 @@ const BUNDLED_DOCS = {"human":"# 人工开发者指南 — 把插件设置接入
             }, HubIcon))
           }
         } catch { /* icon is optional */ }
+
+        // Optional entry in DSH's main sidebar. Off by default; toggling the
+        // volatile preference re-registers the panel without restarting.
+        ctx.effect(() => {
+          let disposePanel
+          let disposeRow
+          let lastShown
+          const readShown = () => {
+            try {
+              const snap = selfForm && typeof selfForm.getSnapshot === 'function' ? selfForm.getSnapshot() : undefined
+              return Boolean(snap && snap.value && snap.value.showMainSidebarEntry === true)
+            } catch {
+              return false
+            }
+          }
+          const clear = () => {
+            if (disposeRow) { try { disposeRow() } catch { /* ignore */ } disposeRow = undefined }
+            if (disposePanel) { try { disposePanel() } catch { /* ignore */ } disposePanel = undefined }
+          }
+          const sync = () => {
+            const shown = readShown()
+            if (shown === lastShown) return
+            lastShown = shown
+            clear()
+            if (!shown) return
+            if (!ctx.slots || typeof ctx.slots.inject !== 'function' || typeof ctx.slots.register !== 'function') return
+            const Section = createSection(ctx, configForms, selfForm, registry)
+            const panel = () => h('div', { className: 'dsh-hub-standalone' }, h(Section))
+            try {
+              disposePanel = ctx.slots.inject('main', () => ctx.slots.register({
+                name: 'main',
+                key: MAIN_PANEL_ID,
+              }, panel))
+            } catch {
+              disposePanel = undefined
+            }
+            try {
+              disposeRow = ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+                name: 'sidebar.panellist',
+                id: MAIN_PANEL_ID,
+                order: 200,
+                label: sectionLabel,
+              }, HubIcon))
+            } catch {
+              disposeRow = undefined
+            }
+          }
+          sync()
+          let unsubscribe
+          try {
+            if (selfForm && typeof selfForm.subscribe === 'function') unsubscribe = selfForm.subscribe(sync)
+          } catch { /* default stays hidden */ }
+          return () => {
+            if (typeof unsubscribe === 'function') { try { unsubscribe() } catch { /* ignore */ } }
+            clear()
+          }
+        }, 'settings-hub main sidebar entry')
       },
     }
   },

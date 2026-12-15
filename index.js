@@ -148,6 +148,9 @@ export const Config = z.object({
   /** Position of this plugin's settings sidebar entry. */
   navPosition: z.union(NAV_POSITIONS.map((value) => z.const(value))).default('default')
     .description({ zh: '侧边栏入口位置', en: 'Settings sidebar entry position' }).volatile(),
+  /** Show the plugin's page as a panel in DSH's main sidebar. Off by default. */
+  showMainSidebarEntry: z.boolean().default(false)
+    .description({ zh: '在 DSH 主侧边栏显示「第三方插件设置」入口（默认关闭）', en: 'Show the Third-party plugin settings entry in the DSH main sidebar (off by default)' }).volatile(),
   /** Optional discovery tool for agents. On by default. */
   exposeToolInCreativeMode: z.boolean().default(true)
     .description({ zh: '创造模式工具入口（默认开启）', en: 'Expose discovery tool to agents (on by default)' }).volatile(),
@@ -215,7 +218,7 @@ const TOOL_GUIDE = [
   '# 第三方插件设置 — 接入指南',
   '',
   '包名 `@weerkuon/dsh-settings-hub`，设置分区 id `third-party-settings`，客户端服务 `settingsHub`。',
-  '核心目的：本插件不只是展示卡片，而是提供统一的"设置页安放地"——第三方插件把设置 UI 放进这里，用户不必为每个插件另找设置入口，插件作者也不必自建侧栏分区。卡片只是入口，点「配置」打开你的设置面板。',
+  '核心目的：本插件不只是展示卡片，而是提供统一的"设置页安放地"——第三方插件把设置 UI 放进这里，用户不必为每个插件另找设置入口，插件作者也不必自建侧栏分区。卡片只是入口，点「插件设置」打开你的设置面板。',
   '其他模式下开发 DSH 插件时，让 AI Agent 把设置页面规划到这里：',
   '1. 插件 Host 半导出 Schemastery `Config` 即被自动发现，生成卡片与通用表单（通用表单就是落脚点）；',
   '2. 需要自定义 React 设置面板或标题/分组/图标时，在 Client 半用 `ctx.get(\'settingsHub\').register({ id, title, settingsNs?, group?, render? })` 注册条目——`render` 里放你自己的设置面板，并把 disposer 放进 `ctx.effect`；',

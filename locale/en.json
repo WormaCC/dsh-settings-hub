@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Third-party plugin settings",
-    "description": "A unified settings hub for DSH plugins: discovers Config namespaces automatically and renders generic forms, or lets plugins register custom panels through settingsHub. Includes search, grouping, sorting (buttons or drag), pinning to this page, archiving, reset ordering, and column/density controls; cards reuse each plugin's DSH plugin-page name, description, and icon and can show a summary and version badge; the built-in namespace list is editable and collapsible; bundles developer guides for people and AI agents plus the settings_hub_guide tool (scoped to an agent-preset allowlist, Creator mode by default).",
+    "description": "A unified settings hub for DSH plugins: auto-discovers each plugin Config namespace and renders a generic form, and accepts custom settings panels registered through settingsHub. Includes search, grouping, button/drag ordering, pinning, archiving, reset ordering, adjustable columns and row density; cards reuse each DSH plugin page name/description/icon and can show description and version; the built-in plugin namespace list is editable and collapsible; global settings are grouped into General / Other / Advanced tabs; an optional Third-party plugin settings entry can be shown in the DSH main sidebar (off by default), and the plugin settings page is also reachable from the DSH plugin detail page; bundled developer guides for people and AI agents and a settings_hub_guide tool gated by an agent-preset allowlist (Creator mode by default).",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -57,6 +57,7 @@
 | includeNativePlugins | boolean | false | 是否把 DSH 内置插件命名空间纳入排序列表 |
 | nativeNamespaces | string[] | 内置名单 | 视为内置插件的命名空间（按已装插件反向推导，DSH 无来源标记，名单可编辑修正） |
 | navPosition | `default|top|bottom` | `default` | 本入口在侧栏的位置，映射 order = 30 / 1 / 9999 |
+| showMainSidebarEntry | boolean | false | 是否在 DSH 主侧边栏显示「第三方插件设置」入口（默认关闭）；开启后注册 `main` 面板与 `sidebar.panellist` 行，关闭即移除 |
 
 所有字段标了 `volatile()`，设置改动热生效，不重启插件行。`navPosition` 变化时客户端重新注册 `settings.section`（仅在位置真正变化时才重挂，避免误卸载页面）。
 
@@ -108,3 +109,10 @@ if (hub) ctx.effect(() => hub.register({ id: 'my-panel', title: '我的设置', 
 - M3+++++++（0.10.0，已完成）：`settings_hub_guide` 工具按 Agent 模式白名单显示——修复此前注册到全局 `ctx.tools` 导致所有会话可见的问题；用 `tools.register(def,{when})` + `agentPresets.presetForSession(agent.session)` 判定，新增 `toolAllowedPresets`（默认 `['cordis']` 创造模式）与全局设置「工具可见模式」勾选；`exposeToolInCreativeMode` 保留为总开关。preset id：standard/ptc/minimal/cordis（已按安装源码修正，旧文档误写为 code）。
 - M4：搜索/过滤、`third-party-settings.item` 子槽内容实际渲染。（条目展示名/图标映射已在 0.7.0 通过 DSH 插件元数据实现。）
 - M5：验收、发布 1.0.0 评估。
+
+### 0.1.0-beta.3 计划项（进行中）
+
+- 按钮「配置设置」改名「插件设置」，调大按钮并调整位置（卡片底部、卡片设置页顶部靠右）。
+- 全局设置页拆为三个页签：常规设置 / 其他设置 / 高级设置。
+- 可选的主侧边栏入口 `showMainSidebarEntry`（默认关闭）：注册 `main` 与 `sidebar.panellist`。
+- 开发文档补充 DSH 插件开发踩坑手册（npm 包名与 client id 一致性、插件详情页入口认领规则、inject 红线、双入口含义）。

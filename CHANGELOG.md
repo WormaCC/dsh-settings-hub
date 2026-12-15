@@ -15,9 +15,23 @@
 - `0.x.y`：`x` 增量为新功能/结构性变化，`y` 增量为问题修复与小改动。
 - `1.0.0` 之后：主版本号用于破坏性变更，次版本号加功能，修订号修问题。
 
-## [0.1.0-beta.2] - 2026-12-14 — 正式修复版（当前发布版本）
+## [0.1.0-beta.3] - 2026-12-16 — 界面调整与开发文档补强（源码版本，尚未发布到 npm）
 
-本版本修复 `0.1.0-beta.0` 中 **DSH 插件详情页入口失效**的问题（`0.1.0-beta.0` 的 DSH 设置侧边栏「第三方插件设置」主入口未受影响）。beta.1 的修复不完整（仅对齐 client id，未同步本地 link 安装目录与 profile 条目），两者均已从 GitHub Release 撤下。beta.2 在 beta.1 基础上完成全链路 scope 对齐（client id、安装目录、profile 依赖键与 bundles、pnpm-lock、cordis.patch.yml name 统一为 `@weerkuon/dsh-settings-hub`），并实测确认设置侧边栏入口、点标题进配置页、重置排序按钮三项功能全部正常。旧版 `v0.1.0-beta.0`、`v0.1.0-beta.1` 的 Release 已撤下；对应的 Git tag 仍可用 `git push origin --delete <tag>` 或在 GitHub 仓库的 Tags 页面手动删除（tag 可以删除，并非只能保留），请使用 `v0.1.0-beta.2`。
+### 改进
+
+- **「配置设置」按钮改名「插件设置」**：卡片与卡片设置页的按钮统一改名；卡片按钮调大并改为卡片底部左侧的醒目主按钮，卡片设置页顶部按钮调大并靠右对齐。
+- **全局设置页分组为三个页签**：常规设置（布局、分组、卡片显示等）、其他设置（归档恢复、Markdown 渲染、元数据展示等）、高级设置（内置插件名单、工具与开发辅助选项），减少一次展示的条目数量。
+- **新增可选的主侧边栏入口**：全局设置 → 常规设置新增「在主侧边栏显示入口」（`showMainSidebarEntry`，默认关闭）。开启后在 DSH 主侧边栏注册「第三方插件设置」入口（`sidebar.panellist`），点击后在主区域渲染本页（`main`，key `dsh-settings-hub`）；关闭后立即移除，不影响设置侧栏入口。改动热切换，无需重启。
+
+### 文档
+
+- 开发文档新增「踩坑手册」：系统整理 npm 包名与 client 模块 id 一致性、DSH 插件详情页入口按模块名认领、`inject` 红线、双入口含义、本地 link 安装与发布前检查清单。
+- README 补充 DSH 界面与命令行安装方式，更正 beta.0 仅 DSH 插件详情页入口失效（设置侧栏主入口未受影响）的描述；说明 Git tag 可删除；插件详情页 `docs/DETAIL.md` 与 `locale/*.json` 更新到当前功能。
+- `client.js` 内嵌的两份接入指南同步重新生成。
+
+## [0.1.0-beta.2] - 2026-12-14 — 正式修复版（已被 beta.3 取代）
+
+本版本修复 `0.1.0-beta.0` 中 **DSH 插件详情页入口失效**的问题（`0.1.0-beta.0` 的 DSH 设置侧边栏「第三方插件设置」主入口未受影响）。beta.1 的修复不完整（仅对齐 client id，未同步本地 link 安装目录与 profile 条目），两者均已从 GitHub Release 撤下。beta.2 在 beta.1 基础上完成全链路 scope 对齐（client id、安装目录、profile 依赖键与 bundles、pnpm-lock、cordis.patch.yml name 统一为 `@weerkuon/dsh-settings-hub`），并实测确认设置侧边栏入口、点标题进配置页、重置排序按钮三项功能全部正常。旧版 `v0.1.0-beta.0`、`v0.1.0-beta.1` 的 Release 已撤下；对应的 Git tag 仍可用 `git push origin --delete <tag>` 或在 GitHub 仓库的 Tags 页面手动删除（tag 可以删除，并非只能保留），请使用 `v0.1.0-beta.3`。
 
 ## [0.1.0-beta.1] - 2026-12-14 — 修复尝试（Release 已撤下）
 
